@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
+const { execFileSync } = require('child_process');
 
 const WS_REL = path.join('storages', 'workspace.json');
 const SESSIONS_DIR = 'sessions';
@@ -43,6 +44,20 @@ function uniquePath(p) {
   for (let i = 2; ; i++) {
     const candidate = path.join(dir, `${name}-${i}${ext}`);
     if (!fs.existsSync(candidate)) return candidate;
+  }
+}
+
+/**
+ * dsh 0.3 用 flock 锁 session.lock，进程退出后空文件仍留在原地，所以不能只看
+ * 文件是否存在：有进程打开着它才算占用。lsof 查不出结果时按占用处理。
+ */
+function lockHeld(lockFile) {
+  if (!fs.existsSync(lockFile)) return false;
+  try {
+    execFileSync('/usr/sbin/lsof', ['-t', '--', lockFile], { stdio: 'pipe' });
+    return true; // 退出码 0：有持有者
+  } catch (err) {
+    return !(err.status === 1 && String(err.stderr).trim() === '');
   }
 }
 
@@ -345,9 +360,9 @@ function deleteSessions(dshHome, ids, opts = {}) {
       skipReasons[id] = '会话目录是符号链接，拒绝';
       continue;
     }
-    if (dir && fs.existsSync(path.join(dir.abs, 'session.lock'))) {
+    if (dir && lockHeld(path.join(dir.abs, 'session.lock'))) {
       skipped.push(id);
-      skipReasons[id] = '存在 session.lock，会话可能仍在使用，拒绝';
+      skipReasons[id] = 'session.lock 被占用，会话仍在使用，拒绝';
       continue;
     }
     targets.push({ id, dir });

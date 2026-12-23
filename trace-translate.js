@@ -1,8 +1,8 @@
 (function () {
   // Translate DSH's fixed English UI chrome (role badges, column headers,
   // status labels) in the 轨迹 (trajectory) tab to Chinese. Deliberately
-  // scoped to static interface strings only — tool/function identifiers
-  // (bash, job_output, todo_write, ask_user_question), mode names
+  // scoped to static interface strings only — most tool/function identifiers
+  // (bash, job_output, todo_write; see STEP_NAMES for the few that are not), mode names
   // (Workspace Write), and dynamically generated model/system-prompt
   // content are left untouched, since those are technical identifiers or
   // live content, not UI copy.
@@ -19,6 +19,7 @@
     Tools: '工具',
     'Session log': '会话日志',
     'Initial System Prompt': '初始系统提示词',
+    '复制 Session ID': '复制会话 ID',
     Input: '输入',
     Output: '输出',
     CLEANED: '已清理',
@@ -58,12 +59,32 @@
     [/preset read-only/g, '档位 · 只读'],
   ];
 
+  // Names dsh gives its own steps, where they stand alone in a step's row.
+  // Never in what the model or the user wrote, nor in the menu of commands.
+  var STEP_NAMES = {
+    wait_agent: '等待子智能体', spawn_agent: '派出子智能体', send_message: '给子智能体留言',
+    followup_task: '给子智能体派后续任务', interrupt_agent: '中断子智能体', list_agents: '查看子智能体',
+    close_agent: '结束子智能体', send_input: '给子智能体留言', resume_agent: '继续子智能体',
+    compact: '压缩',
+  };
+  var NOT_STEP = 'code,pre,a,button[data-slash-command],[role="menu"],[role="listbox"],[contenteditable],textarea,.ds-composer-card,[class*="markdown" i]';
+
+  // "wait_agent" alone, or at the end of "正在调用工具 · wait_agent"
+  function translateStep(node) {
+    var m = /^(\s*|[^\n]* · )([a-z_]+)(\s*)$/.exec(node.nodeValue || '');
+    if (!m || !Object.prototype.hasOwnProperty.call(STEP_NAMES, m[2])) return false;
+    if (!node.parentElement || node.parentElement.closest(NOT_STEP)) return false;
+    node.nodeValue = m[1] + STEP_NAMES[m[2]] + m[3];
+    return true;
+  }
+
   function translateTrace(node) {
     var el = node.parentElement;
     if (!el) return;
     var raw = node.nodeValue;
     var out = raw;
-    if (el.closest('[class*="_title_9cl6j_"]')) {
+    if (translateStep(node)) return;
+    if (el.closest('[class*="rElYBq_title"]')) {
       TRACE_TITLE_RULES.forEach(function (r) { out = out.replace(r[0], r[1]); });
     }
     if (el.closest('[data-disclosure-row="true"],[class*="_callRow"]')) {
@@ -72,9 +93,20 @@
     if (out !== raw) node.nodeValue = out;
   }
 
+  // dsh shows its default folder under a made-up name; call it what it is
+  // called on disk. Controls and lists only, never the conversation.
+  function folderName(node) {
+    if (node.nodeValue.trim() !== '默认工作区') return false;
+    var el = node.parentElement;
+    if (!el || !el.closest('button,[role^="menuitem"],[role="option"],[role="treeitem"],[class*="sidebarCol"]')) return false;
+    node.nodeValue = 'default-workspace';
+    return true;
+  }
+
   function translateNode(node) {
     var raw = node.nodeValue;
     if (!raw) return;
+    if (folderName(node)) return;
     var trimmed = raw.trim();
     if (!trimmed) return;
     if (Object.prototype.hasOwnProperty.call(EXACT, trimmed)) {
@@ -100,6 +132,8 @@
   translateAll(document.body);
   var observer = new MutationObserver(function (mutations) {
     mutations.forEach(function (m) {
+      // the running line changes its text in place
+      if (m.type === 'characterData') { if (!folderName(m.target)) translateStep(m.target); return; }
       m.addedNodes.forEach(function (n) {
         if (n.nodeType === Node.TEXT_NODE) translateNode(n);
         else if (n.nodeType === Node.ELEMENT_NODE) translateAll(n);

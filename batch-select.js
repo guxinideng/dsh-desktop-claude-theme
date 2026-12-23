@@ -25,10 +25,12 @@
   var ROW_ATTR = 'data-ds-batch-selected';
   var ROW_SEL = '[class*="YDXeBa_sessionRow"]';
   var TITLE_SEL = '[class*="YDXeBa_title"]';
-  var HEADER_SEL = '[class*="qDHVXG_headerActions"]';
+  var HEADER_SEL = '[class*="bhn1Oq_headerActions"]';
   var SIDEBAR_SEL = '[class*="hHd-Xa_root"]';
   var OPS_SEL = 'button[aria-label^="会话“"][aria-label$="”的操作"]';
   var ARCHIVE_LABEL = '归档会话';
+  // A blank 新会话 row has no row menu: nothing to archive, so no checkbox.
+  var BLANK_SEL = ':not(:has(' + OPS_SEL + '))';
   var RAIL_MIN = 160;
   var BOTTOM_GAP = 12;
 
@@ -76,17 +78,18 @@
     '  background-color: var(--dsw-alias-interactive-bg-active, rgba(0, 0, 0, .08)) !important;',
     '}',
     'body[data-ds-batch="1"] [class*="YDXeBa_rowActions"] { display: none !important; }',
+    'body[data-ds-batch="1"] ' + ROW_SEL + BLANK_SEL + '::before { display: none; }',
     // The header actions group has a fixed 60px box that clips a third button.
     // Let it size to its content so the batch button is visible.
-    '[class*="qDHVXG_headerActions"]:has([' + BTN_ATTR + ']) {',
+    '[class*="bhn1Oq_headerActions"]:not([class*="headerActionsHidden"]):has([' + BTN_ATTR + ']) {',
     '  overflow: visible !important; width: auto !important; min-width: max-content !important;',
     '}',
     '[' + BTN_ATTR + '][aria-pressed="true"] {',
     '  opacity: 1 !important; color: var(--dsw-alias-brand-primary, #cc785c) !important;',
     '}',
     '#' + BAR_ID + ', #' + RESULT_ID + ' {',
-    '  position: fixed; z-index: 9000; box-sizing: border-box; display: flex; align-items: center; gap: 4px;',
-    '  padding: 8px 10px; border-radius: 12px; min-width: 0;',
+    '  position: fixed; z-index: 9000; box-sizing: border-box; display: flex; align-items: center; gap: 0;',
+    '  padding: 8px 6px; border-radius: 12px; min-width: 0;',
     '  background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #282420);',
     '  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, .1));',
     '  box-shadow: var(--dsw-shadow-lv3, 0 6px 20px rgba(0, 0, 0, .14));',
@@ -98,7 +101,7 @@
     '}',
     '#' + BAR_ID + ' .ds-batch-count.ds-batch-err { color: var(--dsw-alias-state-error-primary, #d4493a); font-weight: 600; white-space: normal; }',
     '#' + BAR_ID + ' button {',
-    '  border: 0; border-radius: 10px; padding: 6px 9px; background: transparent; color: inherit;',
+    '  border: 0; border-radius: 10px; padding: 6px 7px; background: transparent; color: inherit;',
     '  font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; white-space: nowrap;',
     '}',
     '#' + BAR_ID + ' button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, .05)); }',
@@ -217,7 +220,9 @@
 
   function selectAll() {
     errText = '';
-    document.querySelectorAll(ROW_SEL).forEach(function (row) { setRowSelected(row, true); });
+    document.querySelectorAll(ROW_SEL).forEach(function (row) {
+      if (row.querySelector(OPS_SEL)) setRowSelected(row, true);
+    });
     disarm();
     updateBar();
   }
@@ -302,10 +307,11 @@
     var msg = busy ? statusText : (errText || '已选 ' + selected.size + ' 个');
     setText(countEl, msg);
     countEl.classList.toggle('ds-batch-err', !busy && !!errText);
-    setDisabled(allBtn, busy);
+    var allDisplay = busy || armed || errText ? 'none' : '';
+    if (allBtn.style.display !== allDisplay) allBtn.style.display = allDisplay;
     setDisabled(cancelBtn, busy);
     setDisabled(delBtn, busy || !canDelete());
-    setText(delBtn, armed ? '确认删除 ' + selected.size + ' 个？' : '删除');
+    setText(delBtn, armed ? '确认删除？' : '删除');
     delBtn.classList.toggle('ds-armed', armed);
     var title = manage.canManage ? '' : manage.reason;
     if (delBtn.title !== title) delBtn.title = title;
@@ -313,15 +319,12 @@
 
   // Keeps a fixed element aligned with the sidebar's bottom edge, or
   // centred at the bottom when the sidebar is collapsed (rail) or narrow.
-  // Top edge of the sidebar's settings entry, so the bar sits above the footer.
+  // Top edge of the account row at the sidebar's foot, so the bar sits above it.
   function footerTop(side) {
-    var items = side.querySelectorAll('button, a');
-    for (var i = 0; i < items.length; i++) {
-      if ((items[i].textContent || '').trim() === '设置') {
-        return items[i].getBoundingClientRect().top;
-      }
-    }
-    return null;
+    var row = side.querySelector('button[aria-label="账号菜单"]');
+    var r = row && row.getBoundingClientRect();
+    // only a row that really is at the foot will do
+    return r && r.height && r.top > window.innerHeight / 2 ? r.top : null;
   }
 
   function placeEl(el) {
@@ -432,7 +435,7 @@
     for (var i = 0; i < menus.length; i++) {
       var items = menus[i].querySelectorAll('[role="menuitem"]');
       for (var j = 0; j < items.length; j++) {
-        if ((items[j].textContent || '').trim() === ARCHIVE_LABEL) return items[j];
+        if ((items[j].textContent || '').trim().indexOf(ARCHIVE_LABEL) === 0) return items[j];
       }
     }
     return null;
@@ -508,7 +511,7 @@
   }
 
   function notDeleted(n) {
-    return '已归档 ' + n + ' 个，但无法确定要删除的会话，请到 设置 → 已归档会话 里处理';
+    return n ? '已归档 ' + n + ' 个，未删除' : '归档 0 个';
   }
 
   async function runDelete() {
@@ -560,6 +563,8 @@
 
       if (failed > 0 || archived === 0) {
         message = notDeleted(archived);
+        hint = true;
+        ms = 3000;
       } else {
         // Step 4: the new ids are exactly the set difference; no match means no delete.
         statusText = '核对已归档会话…';
@@ -567,6 +572,8 @@
         var newIds = await waitForNewIds(known, archived);
         if (!newIds) {
           message = notDeleted(archived);
+          hint = true;
+          ms = 3000;
         } else {
           // Step 5: delete only those ids. A successful call reloads the page.
           statusText = '等待确认…';
@@ -606,7 +613,7 @@
     if (!row || t.closest('button')) return;
     e.stopPropagation();
     e.preventDefault();
-    if (busy) return;
+    if (busy || !row.querySelector(OPS_SEL)) return;
     errText = '';
     setRowSelected(row, !selected.has(row));
     disarm();

@@ -25,7 +25,23 @@ files:
   - batch-select.js
   - approval-hotkey.js
   - preload.js
-  - fonts/**/*
+  - chat-mode.js
+  - chat-page.js
+  - chat-theme.css
+  - mode-switch.js
+  - pet.js
+  - pet-states.js
+  - glass.js
+  - error-card.js
+  - side-chat.js
+  - side-chat-ui.js
+  - usage-cost.js
+  - info-panel.js
+  - agent-title.js
+  - stream-effect.js
+  - balance.js
+  - panel-main.js
+  - session-outputs.js
   - package.json
 extraResources:
   - from: npm-vendor.zip

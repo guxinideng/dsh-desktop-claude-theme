@@ -1,15 +1,15 @@
 (function () {
   // Composer attachments, Claude/Codex style. The native "+" opens our own
   // menu (add files / add folder / the original slash-command menu). Picked
-  // paths show as chips above the textarea, and on send they are prepended to
+  // paths show as chips above the composer, and on send they are prepended to
   // the message as @paths. Everything is delegated from document in the
   // capture phase, so it survives DSH re-rendering the composer. Idempotent.
   if (!window.dshDesktop || typeof window.dshDesktop.pickFiles !== 'function') return;
   if (window.__dshFilePickerInstalled) return;
   window.__dshFilePickerInstalled = true;
 
-  var COMPOSER_SEL = 'textarea[placeholder*="发消息"], textarea[placeholder*="描述你想"]';
-  var PLUS_SEL = 'button[aria-label="命令"]';
+  var COMPOSER_SEL = '[data-composer-input]';
+  var PLUS_SEL = 'button[aria-label="添加文件或调用指令"]';
   var SEND_SEL = 'button[aria-label="发送消息"]';
   var OLD_BTN_ID = 'ds-file-picker-btn';
   var OLD_STYLE_ID = 'ds-file-picker-style';
@@ -22,6 +22,7 @@
     folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.5 1.7h5A1.5 1.5 0 0 1 14 6.2v5.3a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
     file: '<path d="M9.2 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6.3z"/><path d="M9.2 2v4.3h4.3"/>',
     image: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><circle cx="6" cy="6.2" r="1.2"/><path d="m13.5 10.5-3.2-3.2L4 13.5"/>',
+    shield: '<path d="M8 1.8 3 3.8v3.7c0 3.2 2.1 5.6 5 6.7 2.9-1.1 5-3.5 5-6.7V3.8z"/>',
     slash: '<rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="M10 5.5 6 10.5"/>',
     close: '<path d="M4 4l8 8M12 4l-8 8"/>'
   };
@@ -71,25 +72,74 @@
     return '@' + (/\s/.test(p) ? '"' + p.replace(/"/g, '\\"') + '"' : p);
   }
 
-  // Native setter + input event, so React's state sees the change.
-  function setComposerValue(ta, value) {
-    var desc = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');
-    if (desc && desc.set) desc.set.call(ta, value);
-    else ta.value = value;
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  // dsh 0.3's composer is a Lexical editor (contenteditable), not a textarea:
+  // it only accepts changes that arrive as editing input, never a value set.
+  function composerText(ta) {
+    return (ta.textContent || '').replace(/\u200b/g, '');
   }
 
-  // DSH disables send while the textarea is empty. With chips attached, park a
-  // zero-width space in the textarea so send is enabled; strip it on send.
+  // Focus the editor and put the caret at the very start.
+  function caretToStart(ta) {
+    ta.focus();
+    var range = document.createRange();
+    range.selectNodeContents(ta.firstElementChild || ta);
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  // Lexical reads the DOM selection on the next tick, so paste after it.
+  // A text paste keeps the newlines.
+  function insertAtStart(ta, text) {
+    caretToStart(ta);
+    return delay(30).then(function () {
+      var dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      return delay(30);
+    });
+  }
+
+  // DSH disables send while the editor is empty. With chips attached, park a
+  // zero-width space in it so send is enabled.
   var SENTINEL = '\u200b';
+  var sending = false; // prepareSend clears the chips and handles the sentinel itself
+
+  // Delete just the sentinel character. execCommand('delete') does nothing in
+  // Lexical; a beforeinput on a real selection does. Resolves once applied.
+  function removeSentinel(ta) {
+    var walker = document.createTreeWalker(ta, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      var at = node.nodeValue.indexOf(SENTINEL);
+      if (at === -1) continue;
+      ta.focus();
+      var range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return delay(30).then(function () {
+        ta.dispatchEvent(new InputEvent('beforeinput', {
+          inputType: 'deleteContentBackward', bubbles: true, cancelable: true
+        }));
+        return delay(30);
+      });
+    }
+    return Promise.resolve();
+  }
 
   function syncSentinel() {
     var ta = composer();
     if (!ta) return;
-    if (chips.length && ta.value === '') {
-      setComposerValue(ta, SENTINEL);
-    } else if (!chips.length && ta.value === SENTINEL) {
-      setComposerValue(ta, '');
+    var text = ta.textContent || '';
+    if (chips.length && text === '') {
+      ta.focus();
+      document.execCommand('insertText', false, SENTINEL);
+    } else if (!chips.length && text.indexOf(SENTINEL) !== -1 && !sending) {
+      removeSentinel(ta);
     }
   }
 
@@ -397,6 +447,17 @@
     menuItem('clip', '添加文件或照片', isMac ? '⌘U' : 'Ctrl+U', pickFiles);
     if (hasPickFolders()) menuItem('folder', '添加文件夹', '', pickFolders);
     menuItem('slash', '斜杠命令', '', openSlashCommands);
+    // The access mode lives here rather than on the composer: the native
+    // trigger stays in the page (collapsed by theme.css) and still opens dsh's
+    // own menu.
+    var perm = document.querySelector('[data-slot="conversation.input.permission"] button');
+    if (perm) {
+      var mode = (perm.getAttribute('aria-label') || '').split('：').pop();
+      menuItem('shield', '权限：' + mode, '', function () {
+        closeMenu();
+        setTimeout(function () { perm.click(); }, 0);
+      });
+    }
 
     document.body.appendChild(menuEl);
 
@@ -407,18 +468,17 @@
     menuEl.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + 'px';
   }
 
-  // Put chips into the textarea as "@path" lines, then a blank line and the
-  // user's own text. Clears the chips.
+  // Put chips at the top of the message as "@path" lines, then a blank line and
+  // the user's own text. Clears the chips. Resolves once the editor has them.
   function prepareSend(ta) {
-    if (!chips.length) return;
+    if (!chips.length) return Promise.resolve();
     var header = chips.map(function (c) { return mention(c.path); }).join('\n');
-    var body = (ta.value || '').replace(/\u200b/g, '');
-    var next = body.trim() ? header + '\n\n' + body : header;
-    setComposerValue(ta, next);
+    sending = true;
     chips = [];
     renderChips();
-    ta.focus();
-    try { ta.setSelectionRange(next.length, next.length); } catch (_) { /* ignore */ }
+    return removeSentinel(ta).then(function () {
+      return insertAtStart(ta, composerText(ta).trim() ? header + '\n\n' : header);
+    }).then(function () { sending = false; }, function () { sending = false; });
   }
 
   // Re-click the send button once React has enabled it after our input event.
@@ -466,8 +526,7 @@
       e.preventDefault();
       e.stopPropagation();
       var ta = composer();
-      if (ta) prepareSend(ta);
-      setTimeout(function () { resendClick(0); }, 0);
+      if (ta) prepareSend(ta).then(function () { resendClick(0); });
     }
   }, true);
 
@@ -504,8 +563,8 @@
     if (!chips.length || !isComposer(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
-    prepareSend(e.target);
-    resendEnter(e.target);
+    var box = e.target.closest(COMPOSER_SEL) || e.target;
+    prepareSend(box).then(function () { resendEnter(box); });
   }, true);
 
   // Drag files onto the window to attach them as chips.
@@ -603,7 +662,7 @@
   document.addEventListener('paste', function (e) {
     var t = e.target;
     if (!t || typeof t.closest !== 'function') return;
-    if (!t.closest('textarea') && !t.closest('.ds-composer-card')) return;
+    if (!t.closest('[data-composer-input]') && !t.closest('.ds-composer-card')) return;
     var cd = e.clipboardData;
     var files = cd && cd.files ? cd.files : null;
     if (!files || !files.length) return;
@@ -629,7 +688,7 @@
         if (g && g.type.indexOf('image/') === 0) big.push(g);
       }
       if (!big.length || big.length !== files.length) return;
-      var ta = composer() || t.closest('textarea');
+      var ta = composer() || t.closest('[data-composer-input]');
       if (!ta) return;
       e.preventDefault();
       e.stopPropagation();
@@ -652,9 +711,7 @@
 
   // Emptied by hand while chips are attached: restore the sentinel.
   document.addEventListener('input', function (e) {
-    if (chips.length && isComposer(e.target) && e.target.value === '') {
-      setComposerValue(e.target, SENTINEL);
-    }
+    if (chips.length && isComposer(e.target) && e.target.textContent === '') syncSentinel();
   }, true);
 
   window.addEventListener('resize', closeMenu);

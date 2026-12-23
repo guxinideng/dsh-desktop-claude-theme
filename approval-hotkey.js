@@ -23,10 +23,7 @@
     return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   }
 
-  // The button's own label becomes JUST the shortcut ("⌘Enter"), replacing
-  // the original text rather than appending to it — the original label is
-  // kept as an aria-label so screen readers still get the actual meaning,
-  // it just isn't drawn on screen. Matching by exact text only works ONCE,
+  // The button says what it does and which key does it ("允许 ⌘Enter"). Matching by exact text only works ONCE,
   // at the moment a fresh button appears — after this runs its textContent
   // no longer matches CONFIRM_LABELS at all, so the button is tagged with
   // MARK and later lookups (including the keydown handler below) go by
@@ -36,11 +33,13 @@
     for (var i = 0; i < candidates.length; i++) {
       var el = candidates[i];
       if (el.hasAttribute(MARK)) continue;
+      // the 反馈 form is an ordinary dialog, nothing is waiting on it: keep its 提交
+      if (el.closest('[class*="6_jNJa_"]')) continue;
       var label = (el.textContent || '').trim();
       if (CONFIRM_LABELS.indexOf(label) === -1 || !isVisible(el)) continue;
       el.setAttribute(MARK, '1');
       el.setAttribute('aria-label', label + '（' + HINT_TEXT + '）');
-      el.textContent = HINT_TEXT;
+      el.textContent = label.replace('允许一次', '允许') + ' ' + HINT_TEXT;
     }
   }
 

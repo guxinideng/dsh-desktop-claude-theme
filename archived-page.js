@@ -205,10 +205,19 @@
       return c && !/active|selected|current/i.test(c);
     });
     item.setAttribute('class', cls.join(' '));
-    // No icon: a generic svg from the source would be misleading.
+    // The source's icon would be misleading; draw an archive box in its place
+    // so the label lines up with the other rows.
     var svgs = item.querySelectorAll('svg');
-    for (var i = 0; i < svgs.length; i++) svgs[i].parentNode.removeChild(svgs[i]);
-    var label = item.querySelector('span') || item;
+    for (var i = 0; i < svgs.length; i++) {
+      if (i > 0) { svgs[i].remove(); continue; }
+      var use = svgs[i].querySelector('use');
+      if (use) use.setAttribute('href', '#dsw-icon-archive-outline-regular');
+      svgs[i].removeAttribute('data-ds-icon');
+      svgs[i].setAttribute('data-icon', 'dsw-icon-archive-outline-regular');
+    }
+    // dsh 0.3 wraps the icon in a span before the label, so "first span" hit
+    // the icon slot and left the source's label in place.
+    var label = item.querySelector('[class*="navLabel"]') || item.querySelector('span:last-child') || item;
     label.textContent = NAV_LABEL;
     item.addEventListener('click', function (e) {
       e.preventDefault();
@@ -435,10 +444,8 @@
       });
       var hasTitle = typeof it.title === 'string' && it.title.length > 0;
       var text = el('span', 'ds-ar-text' + (hasTitle ? '' : ' ds-ar-untitled'), hasTitle ? it.title : '（无标题）');
-      var idTag = el('span', 'ds-ar-id', String(it.id).slice(0, 8));
       row.appendChild(cb);
       row.appendChild(text);
-      row.appendChild(idTag);
       li.appendChild(row);
       list.appendChild(li);
     });

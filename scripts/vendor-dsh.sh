@@ -8,7 +8,7 @@
 # download the installer.
 set -euo pipefail
 
-DSH_VERSION="0.1.0-rc.8"
+DSH_VERSION="0.3.0-rc.4"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENDOR_DIR="$ROOT_DIR/dsh-vendor"
 

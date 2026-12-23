@@ -11,3 +11,4 @@ build/AppIcon.iconset/
 .DS_Store
 .superpowers/
 whisper-models/
+native/build/

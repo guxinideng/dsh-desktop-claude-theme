@@ -28,7 +28,7 @@
   var PERMISSION_TITLES = new Set(['permission', '权限']);
 
   function titleOf(row) {
-    var titleEl = row.querySelector('[class*="_title_9cl6j_"]');
+    var titleEl = row.querySelector('[class*="rElYBq_title"]');
     return titleEl ? titleEl.textContent.trim() : '';
   }
 

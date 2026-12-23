@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-claude-theme",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Unofficial desktop shell and warm theme for DeepSeek Harness",
   "author": "dsh-desktop-claude-theme contributors",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "http-proxy": "^1.18.1"
   },
   "devDependencies": {
-    "electron": "^43.2.0",
+    "electron": "44.11.5",
     "electron-builder": "^26.15.3"
   }
 }

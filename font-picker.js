@@ -2,18 +2,56 @@
   var STORAGE_KEY = 'ds-font-choice';
 
   // Each entry's own NAME is its specimen — rendered in its own face in the
-  // menu, the way Font Book / Figma / Word show typefaces. That drops the
-  // repeated sample word the earlier card grid used, which read as noise.
-  // 霞鹜文楷 and 得意黑 ship with the app (fonts/, served over dshfont://);
-  // the rest are already on macOS.
+  // menu. Only 宋体 faces and fonts that come with macOS; nothing is bundled.
+  // 思源宋体 is used when installed (as Noto Serif CJK SC, or under Adobe's own
+  // name), otherwise the system 宋体 stands in.
+  var SOURCE_STACK = '"DS Source Serif", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", serif';
   var FONTS = [
-    { id: 'wenkai', name: '霞鹜文楷', stack: '"LXGW WenKai Lite", "Songti SC", serif' },
-    { id: 'smiley', name: '得意黑', stack: '"Smiley Sans", "PingFang SC", sans-serif' },
-    { id: 'pingfang', name: '苹方', stack: '-apple-system, "PingFang SC", "Helvetica Neue", sans-serif' },
+    { id: 'sourceserif', name: '思源宋体', stack: SOURCE_STACK },
     { id: 'songti', name: '宋体', stack: '"Songti SC", ui-serif, Georgia, serif' },
+    { id: 'pingfang', name: '苹方', stack: '-apple-system, "PingFang SC", "Helvetica Neue", sans-serif' },
     { id: 'fangsong', name: '华文仿宋', stack: 'STFangsong, "Songti SC", serif' },
   ];
-  var DEFAULT_ID = 'wenkai';
+  var DEFAULT_ID = 'sourceserif';
+
+  // Switched to 思源宋体 on request (2026-12-23): once, over whatever was
+  // saved. A later choice in the menu sticks.
+  if (!localStorage.getItem('ds-font-sourceserif-applied')) {
+    localStorage.setItem(STORAGE_KEY, DEFAULT_ID);
+    localStorage.setItem('ds-font-sourceserif-applied', '1');
+  }
+
+  // 字重 for 思源宋体. The chosen face becomes "DS Source Serif" at normal
+  // weight, and heavier text moves up the same ladder, so headings and bold
+  // keep their contrast without overriding any element's font-weight.
+  var WEIGHT_KEY = 'ds-font-weight';
+  var LADDER = ['ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold', 'Black'];
+  var WEIGHTS = [['ExtraLight', '极细'], ['Light', '细'], ['Regular', '常规'], ['Medium', '中等'], ['SemiBold', '半粗']];
+
+  function currentWeight() {
+    var saved = localStorage.getItem(WEIGHT_KEY);
+    return WEIGHTS.some(function (w) { return w[0] === saved; }) ? saved : 'Regular';
+  }
+
+  function weightFaces(weight) {
+    var base = LADDER.indexOf(weight);
+    return ['100 449', '450 549', '550 649', '650 900'].map(function (range, step) {
+      var face = LADDER[Math.min(base + step, LADDER.length - 1)];
+      return "@font-face { font-family: 'DS Source Serif'; font-weight: " + range + '; ' +
+        "src: local('NotoSerifCJKsc-" + face + "'), local('SourceHanSerifSC-" + face + "'); }";
+    }).join('\n');
+  }
+
+  function applyWeight(weight) {
+    var style = document.getElementById('ds-font-faces');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'ds-font-faces';
+      document.head.appendChild(style);
+    }
+    var css = weightFaces(weight);
+    if (style.textContent !== css) style.textContent = css;
+  }
 
   function fontById(id) {
     return FONTS.filter(function (f) { return f.id === id; })[0] || FONTS[0];
@@ -29,8 +67,12 @@
     var style = document.createElement('style');
     style.id = 'ds-font-base';
     style.textContent = [
-      "@font-face { font-family: 'LXGW WenKai Lite'; src: url('dshfont://f/LXGWWenKaiLite-Regular.woff2') format('woff2'); font-display: swap; }",
-      "@font-face { font-family: 'Smiley Sans'; src: url('dshfont://f/SmileySans-Oblique.woff2') format('woff2'); font-display: swap; }",
+      WEIGHTS.map(function (w) {
+        return "@font-face { font-family: 'ds-w-" + w[0] + "'; src: local('NotoSerifCJKsc-" + w[0] + "'), local('SourceHanSerifSC-" + w[0] + "'); }";
+      }).join('\n'),
+      '.ds-weight-group { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }',
+      '.ds-weight-group button { border: 0; border-radius: 8px; padding: 0 12px; font-size: 14px; line-height: 28px; cursor: pointer; background: transparent; color: var(--dsw-alias-label-primary, #28241f); }',
+      '.ds-weight-group button[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2, #fff); box-shadow: 0 0 0 .5px var(--dsw-alias-border-l2, rgba(0,0,0,.1)); }',
       '.ds-font-menu {',
       '  position: fixed; z-index: 9999; min-width: 200px; padding: 4px;',
       '  border-radius: 12px;',
@@ -81,10 +123,12 @@
     if (trigger) trigger.setAttribute('aria-expanded', 'false');
   }
 
+  // Only the trigger button counts as "inside": a click anywhere else in the
+  // row (label, empty space) closes the menu like any other outside click.
   function onDocDown(e) {
     var menu = document.getElementById('ds-font-menu');
-    var row = document.getElementById('ds-font-row');
-    if (menu && !menu.contains(e.target) && row && !row.contains(e.target)) closeMenu();
+    var trigger = document.querySelector('#ds-font-row button');
+    if (menu && !menu.contains(e.target) && !(trigger && trigger.contains(e.target))) closeMenu();
   }
 
   function onKeyDown(e) {
@@ -94,6 +138,8 @@
   function setChoice(id, triggerLabel) {
     localStorage.setItem(STORAGE_KEY, id);
     applyFont(id);
+    var weights = document.getElementById('ds-weight-row');
+    if (weights) weights.style.display = id === 'sourceserif' ? '' : 'none';
     if (triggerLabel) triggerLabel.textContent = fontById(id).name;
     closeMenu();
   }
@@ -191,6 +237,38 @@
     return row;
   }
 
+  // 字重 row, under 字体: every choice visible, each drawn in its own weight.
+  function buildWeightRow(fontRow) {
+    var row = document.createElement('div');
+    row.id = 'ds-weight-row';
+    row.className = fontRow.className;
+    var text = fontRow.firstChild.cloneNode(true);
+    text.firstChild.textContent = '字重';
+    row.appendChild(text);
+
+    var group = document.createElement('div');
+    group.className = 'ds-weight-group';
+    WEIGHTS.forEach(function (pair) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = pair[1];
+      // !important: theme rules set the interface font on buttons.
+      b.style.setProperty('font-family', 'ds-w-' + pair[0], 'important');
+      b.setAttribute('aria-pressed', String(pair[0] === currentWeight()));
+      b.addEventListener('click', function () {
+        localStorage.setItem(WEIGHT_KEY, pair[0]);
+        applyWeight(pair[0]);
+        group.querySelectorAll('button').forEach(function (other) {
+          other.setAttribute('aria-pressed', String(other === b));
+        });
+      });
+      group.appendChild(b);
+    });
+    row.appendChild(group);
+    if (currentFontId() !== 'sourceserif') row.style.display = 'none';
+    return row;
+  }
+
   function tryInject() {
     if (document.getElementById('ds-font-row')) return;
     var titles = document.querySelectorAll('[class*="_title"]');
@@ -205,9 +283,11 @@
     var row = buildRow(langRow);
     if (!row) return;
     langRow.parentElement.insertBefore(row, langRow.nextSibling);
+    langRow.parentElement.insertBefore(buildWeightRow(row), row.nextSibling);
   }
 
   ensureBaseStyle();
+  applyWeight(currentWeight());
   applyFont(currentFontId());
   tryInject();
   var observer = new MutationObserver(tryInject);

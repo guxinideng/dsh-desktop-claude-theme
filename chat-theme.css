@@ -1,0 +1,565 @@
+/* chat.deepseek.com, on top of the colour variables chat-mode.js copies out of
+   theme.css (the site uses the same --dsw-* names as dsh). */
+body {
+  background: var(--dsw-alias-bg-base) !important;
+}
+
+/* The sidebar floats as the same rounded card as the Agent sidebar: same
+   shadow, and the same bottom edge (where the composer ends, 30px up). */
+[data-ds-side] {
+  margin: 0 8px 30px 16px !important;
+  height: calc(100% - 30px) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  corner-shape: superellipse(1.5);
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  background: var(--dsw-alias-bg-layer-1) !important;
+  box-shadow:
+    0 0 0 1px rgba(50, 44, 38, 0.06),
+    0 1px 2px rgba(50, 44, 38, 0.13),
+    0 3px 6px rgba(50, 44, 38, 0.09),
+    0 8px 16px rgba(50, 44, 38, 0.08),
+    0 20px 40px rgba(50, 44, 38, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+body[data-ds-dark-theme] [data-ds-side] {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.38),
+    0 3px 6px rgba(0, 0, 0, 0.28),
+    0 8px 16px rgba(0, 0, 0, 0.24),
+    0 20px 40px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Collapsed: the site's own toggle lives inside the sidebar, so the card
+   clipping and spacing must go, or the toggle can no longer be reached. */
+[data-ds-side][data-ds-collapsed] {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Account row: avatar and nickname only. The long account name and the
+   ··· menu are marked by chat-page.js; when collapsed, only the avatar. */
+[data-ds-acc-hide],
+[data-ds-side][data-ds-collapsed] [data-ds-acc-nick] {
+  display: none !important;
+}
+
+/* New-chat button: the same rounded rectangle as the Agent 新会话 button,
+   not a pill. */
+[data-ds-newchat] {
+  border-radius: 10px !important;
+}
+
+/* Sidebar rows: hover and selected are the same quiet grey as the Agent
+   sidebar. The site fades a long title out behind its "···" with a colour
+   written into the stylesheet (grey-blue), so give the fade the row's colour.
+   The selected row's terracotta accent (the site's active-accent) must match
+   too, or the row shows terracotta with a mismatched fade. */
+body {
+  --dsw-specific-sidebar-nav-item-hover: rgb(228, 225, 213) !important;
+  --dsw-specific-sidebar-nav-item-active: rgb(228, 225, 213) !important;
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(228, 225, 213) !important;
+}
+[data-ds-side] *,
+[data-ds-side] *::before,
+[data-ds-side] *::after {
+  --mask-base-color: 228, 225, 213 !important;
+}
+body[data-ds-dark-theme] {
+  --dsw-specific-sidebar-nav-item-hover: rgb(44, 42, 40) !important;
+  --dsw-specific-sidebar-nav-item-active: rgb(44, 42, 40) !important;
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(44, 42, 40) !important;
+}
+body[data-ds-dark-theme] [data-ds-side] *,
+body[data-ds-dark-theme] [data-ds-side] *::before,
+body[data-ds-dark-theme] [data-ds-side] *::after {
+  --mask-base-color: 44, 42, 40 !important;
+}
+
+/* No focus rings, as on the Agent side. */
+*:focus,
+*:focus-visible {
+  outline: none !important;
+}
+
+/* Composer: no orange halo, and no edge of our own inside the card (a ring on
+   the textarea's wrapper drew two lines across the box). */
+textarea:focus {
+  box-shadow: none !important;
+}
+textarea,
+[contenteditable="true"] {
+  caret-color: rgb(204, 120, 92) !important;
+}
+body[data-ds-dark-theme] textarea,
+body[data-ds-dark-theme] [contenteditable="true"] {
+  caret-color: rgb(224, 138, 110) !important;
+}
+
+/* Session title: plain text, and when renaming a single thin underline. The
+   site draws a pill around both, with an orange ring while editing. */
+.the-header [tabindex="0"],
+.the-header .ds-input {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.the-header .ds-input input {
+  border: 0 !important;
+  border-bottom: 1px solid rgba(40, 36, 32, 0.35) !important;
+  border-radius: 0 !important;
+  padding: 0 0 1px !important;
+}
+body[data-ds-dark-theme] .the-header .ds-input input {
+  border-bottom-color: rgba(255, 252, 248, 0.35) !important;
+}
+/* No accent-coloured rings on any text field. */
+.ds-input,
+.ds-input:focus-within {
+  box-shadow: none !important;
+}
+
+/* The selected row's text is white for the site's accent fill; on our quiet
+   grey it has to be the normal text colour. */
+[data-ds-side] a[href*="/a/chat/s/"],
+[data-ds-side] a[href*="/a/chat/s/"] div {
+  color: var(--dsw-alias-label-primary) !important;
+}
+
+/* Account row shows the short first name in place of the long one. */
+[data-ds-acc-nick] {
+  font-size: 0 !important;
+}
+[data-ds-acc-nick]::after {
+  color: var(--dsw-alias-label-primary);
+  content: attr(data-ds-acc-nick);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Collapsed toolbar: a vertical column, like the Agent sidebar's rail. */
+[data-ds-rail] {
+  flex-direction: column !important;
+  align-items: center !important;
+  height: auto !important;
+  width: 40px !important;
+  gap: 10px !important;
+}
+[data-ds-pill] {
+  flex-direction: column !important;
+  align-items: center !important;
+  height: auto !important;
+  width: 40px !important;
+  margin: 0 !important;
+  padding: 3px 0 !important;
+  border-radius: 20px !important;
+}
+
+/* The site's own painted scrollbars. */
+.ds-scroll-area__gutters {
+  display: none !important;
+}
+
+/* No hover bubbles: native titles are moved to aria-label by chat-page.js,
+   and the site's own tooltip layer is hidden. */
+[role="tooltip"],
+.ds-tooltip {
+  display: none !important;
+}
+
+/* No scrollbars, as on the Agent side. Scrolling still works. */
+* {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+/* Scroll areas drawn by the site itself (Radix-style): the viewport keeps
+   scrolling, its painted bars go. */
+[data-radix-scroll-area-viewport] ~ [data-orientation],
+[data-radix-scroll-area-viewport] ~ * [data-orientation] {
+  display: none !important;
+}
+
+/* Composer as one line, after the reference: + on the left, send on the right,
+   the two switches as plain words under the box. chat-page.js marks the parts. */
+[data-ds-composer] {
+  overflow: visible !important;
+  position: relative !important;
+  border-radius: 28px !important;
+}
+[data-ds-composer-row] {
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  margin: 0 !important;
+  padding: 3px 8px !important;
+}
+[data-ds-composer-field] {
+  order: 1;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+[data-ds-composer-field] > textarea,
+[data-ds-composer-field] > textarea + div {
+  min-height: 48px !important;
+  padding: 12px 8px !important;
+  box-sizing: border-box !important;
+}
+/* The hidden sizing copy ends in a newline; take that extra line back. */
+[data-ds-composer-field] > textarea + div {
+  height: auto !important;
+  margin-bottom: 0 !important;
+}
+[data-ds-tools],
+[data-ds-sendbox] {
+  display: contents !important;
+}
+[data-ds-attach] {
+  order: 0;
+  align-self: center;
+  position: relative;
+}
+[data-ds-attach] .ds-icon { visibility: hidden; }
+[data-ds-attach]::before,
+[data-ds-attach]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 17px;
+  height: 1.5px;
+  background: var(--dsw-alias-label-primary);
+  transform: translate(-50%, -50%);
+}
+[data-ds-attach]::after { transform: translate(-50%, -50%) rotate(90deg); }
+[data-ds-sendbox] > div {
+  order: 2;
+  align-self: center;
+}
+/* The switches live in the + menu; the originals stay for it to click. */
+[data-ds-toggles] {
+  display: none !important;
+}
+#ds-plus-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 200px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: 0 0 0 0.5px rgba(40, 36, 32, 0.16), 0 10px 30px rgba(40, 36, 32, 0.14);
+}
+body[data-ds-dark-theme] #ds-plus-menu {
+  box-shadow: 0 0 0 0.5px rgba(255, 252, 248, 0.16), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.ds-plus-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ds-plus-item[data-ds-current],
+.ds-plus-item:hover {
+  background: var(--dsw-specific-sidebar-nav-item-hover);
+}
+.ds-plus-item svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* a drawn tick at the weight of the icons, not the text character */
+.ds-plus-item[aria-checked="true"]::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 10px;
+  margin-left: auto;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.2px 1.2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+[data-ds-sendbox] > [data-ds-attach] {
+  order: 0;
+}
+
+/* Less empty space beside the conversation; the input box follows. */
+body, body div {
+  --message-list-max-width: 1000px !important;
+}
+
+/* The title bar is its own strip: a hairline, and the title quieter than the
+   text that scrolls under it. */
+div:has(> .the-header [tabindex="0"]) {
+  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(40, 36, 32, 0.1));
+}
+.the-header [tabindex="0"] {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--dsw-alias-label-secondary) !important;
+}
+
+/* Collapsed: the whale sits inside the pill, in place of the sidebar button it
+   covers (clicks go through to that button). */
+[data-ds-rail] > div:not([data-ds-pill]) {
+  position: absolute !important;
+  left: 50% !important;
+  top: 8px !important;
+  transform: translateX(-50%);
+  z-index: 1;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 27px !important;
+  height: 24px !important;
+  pointer-events: none;
+}
+/* the hairline starts beside the pill rather than running under it */
+body:has([data-ds-rail]) div:has(> .the-header [tabindex="0"]) {
+  margin-left: 76px !important;
+  /* and ends at the window's edge, with the share button in view */
+  width: calc(100% - 76px) !important;
+}
+[data-ds-pill] > div:not([role]) {
+  display: none !important;
+}
+[data-ds-pill] > div:not([role]) + [role="button"] .ds-icon {
+  visibility: hidden;
+}
+
+/* its hairline at the same height as the Agent side's (48px) */
+div:has(> .the-header [tabindex="0"]) {
+  box-sizing: border-box !important;
+  height: 48px !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-left: -8px !important;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2) !important;
+  width: calc(100% + 8px) !important;
+  max-width: none !important;
+}
+.the-header {
+  box-sizing: border-box !important;
+  height: 47px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  align-self: flex-start !important;
+  background: transparent !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  align-items: center !important;
+}
+.the-header {
+  padding-left: 28px !important;
+}
+/* title at the left, not centred over the conversation column */
+.the-header > div {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  justify-content: flex-start !important;
+}
+.the-header [tabindex="0"] {
+  margin-left: 0 !important;
+}
+/* search and sidebar buttons: the colour of the Agent sidebar's toggle */
+[data-ds-side]:not([data-ds-collapsed]) .ds-button--icon {
+  color: rgb(110, 103, 92) !important;
+}
+[data-ds-pill] .ds-button--icon {
+  color: var(--dsw-alias-label-secondary) !important;
+}
+body[data-ds-dark-theme] [data-ds-side]:not([data-ds-collapsed]) .ds-button--icon {
+  color: var(--dsw-alias-label-secondary) !important;
+}
+/* the site greys the icon's own wrappers further */
+[data-ds-side] .ds-button--icon * {
+  color: inherit !important;
+}
+/* 开启新对话 drawn like the Agent's 新会话 */
+[data-ds-side] [data-ds-newchat] {
+  border: 0.5px solid rgba(0, 0, 0, 0.14) !important;
+  border-radius: 12px !important;
+  corner-shape: superellipse(1.5);
+  box-shadow: none !important;
+}
+body[data-ds-dark-theme] [data-ds-side] [data-ds-newchat] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* The same text size as the Agent side (15 / 25). */
+.ds-markdown,
+.ds-markdown p,
+.ds-markdown li,
+.ds-markdown td,
+.ds-markdown th,
+.ds-message.d29f3d7d div:not(:has(*)),
+[data-ds-composer-field] > textarea,
+[data-ds-composer-field] > textarea + div {
+  font-size: 15px !important;
+  line-height: 25px !important;
+}
+
+/* 回到底部: centred over the input box. */
+div:has(> [data-ds-composer]) > div:has(> .ds-button--circle.ds-button--outlinedNeutral) {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+}
+
+/* While the account menu is only being used to reach an item. */
+body[data-ds-jump] .ds-floating-position-wrapper:has(.ds-dropdown-menu) {
+  opacity: 0 !important;
+}
+
+/* Folded: the conversation stays to the right of the pill. */
+body[data-ds-folded] .ds-virtual-list {
+  box-sizing: border-box !important;
+  padding-left: 56px !important;
+}
+
+/* Same proportions as the Agent sidebar: width (chat-mode.js passes it over),
+   row heights, header position and account row. */
+[data-ds-side]:not([data-ds-collapsed]) {
+  width: var(--ds-side-w, 256px) !important;
+  min-width: 0 !important;
+}
+/* the site gives the list inside its own fixed width */
+[data-ds-side]:not([data-ds-collapsed]) > div {
+  width: 100% !important;
+}
+[data-ds-side]:not([data-ds-collapsed]) ._262baab {
+  box-sizing: border-box !important;
+  height: 48px !important;
+  margin-bottom: 12px !important;
+  padding: 19px 1px 6px 4px !important;
+}
+[data-ds-side] [data-ds-newchat] {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 0 !important;
+}
+[data-ds-side] a[href*="/a/chat/s/"] {
+  box-sizing: border-box !important;
+  height: 34px !important;
+  min-height: 0 !important;
+  margin-bottom: 2px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  align-items: center !important;
+}
+
+/* title and share button on the bar's middle line */
+.the-header [tabindex="0"] {
+  top: 0 !important;
+}
+div:has(> .the-header [tabindex="0"]) > .ds-button {
+  margin-top: 7px !important;
+}
+/* A title being renamed reads as a field, the size of its row. */
+[data-ds-side] .ds-input {
+  height: 34px !important;
+  margin-bottom: 2px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.75) !important;
+  box-shadow: inset 0 0 0 1px rgba(40, 36, 32, 0.16) !important;
+}
+body[data-ds-dark-theme] [data-ds-side] .ds-input {
+  background: rgba(255, 255, 255, 0.07) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 248, 0.18) !important;
+}
+/* The three dots lie on the row's own grey, without a fade of another tone. */
+[data-ds-side] a[href*="/a/chat/s/"] > div:has(> .ds-button) {
+  background: none !important;
+}
+/* The account row's grey reaches nearly to the card's edges. */
+[data-ds-acc-row] {
+  box-sizing: border-box !important;
+  flex: none !important;
+  width: calc(var(--ds-side-w, 256px) - 12px) !important;
+  height: 48px !important;
+  min-height: 0 !important;
+  margin: 6px -6px 10px !important;
+  padding: 0 12px !important;
+  gap: 0 !important;
+  border-radius: 14px !important;
+  corner-shape: superellipse(1.5);
+  display: flex !important;
+  align-items: center !important;
+}
+[data-ds-acc-row] div:has(> img),
+[data-ds-acc-row] img {
+  flex: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 28px !important;
+  height: 28px !important;
+  margin: 0 !important;
+}
+[data-ds-side][data-ds-collapsed] [data-ds-acc-row] {
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Not shown yet, or shown a moment ago: take the new size without animating. */
+html[data-ds-parked] *,
+html[data-ds-parked] *::before,
+html[data-ds-parked] *::after {
+  transition: none !important;
+}
+
+/* Menus the size of the Agent side's (row 36, text 14, corner 16). */
+.ds-dropdown-menu {
+  padding: 5px !important;
+  border-radius: 16px !important;
+}
+.ds-dropdown-menu .ds-dropdown-menu-option {
+  box-sizing: border-box !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 11px !important;
+  font-size: 14px !important;
+}
+/* Behind a dialog the page goes darker, not out of focus. */
+.ds-modal-overlay {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Chat rows: the grey fades in, a press gives a little. */
+[data-ds-side] a[href*="/a/chat/s/"] {
+  transition: background-color 0.16s ease, scale 0.12s ease !important;
+}
+[data-ds-side] a[href*="/a/chat/s/"]:active:not(:has(.ds-button:active)) {
+  scale: 0.985;
+}

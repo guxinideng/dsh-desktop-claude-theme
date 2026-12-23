@@ -1,16 +1,29 @@
-const { app, BrowserWindow, protocol, net, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, session } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const crypto = require('crypto');
-const { pathToFileURL } = require('url');
+const { registerChatMode } = require('./chat-mode');
+const { registerBalance } = require('./balance');
+const { registerPanelInfo } = require('./panel-main');
+const { registerSideChat } = require('./side-chat');
 const { listArchivedIds, unarchive, deleteSessions, isPortListening } = require('./archive-manager');
 
-const DSH_PORT = 3080;
+// The three overrides exist for the trial launcher (试用DSH新版.command): it runs
+// this shell next to the installed app on its own port, data copy and browser
+// profile. Without them the values are the same as before.
+const DSH_PORT = Number(process.env.DSH_DESKTOP_PORT) || 3080;
 const DSH_URL = `http://127.0.0.1:${DSH_PORT}`;
-const DSH_HOME = path.join(os.homedir(), '.dsh');
+const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+if (process.env.DSH_DESKTOP_USER_DATA) app.setPath('userData', process.env.DSH_DESKTOP_USER_DATA);
+
+// Oldest dsh this shell works with. Older extracted copies are left over from a
+// previous install and must be replaced, not silently reused.
+const MIN_DSH_VERSION = [0, 3];
+
+// Same base colours theme.css paints, so a dark-mode Mac gets no cream flash.
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#181716' : '#faf9f5');
 
 const THEME_CSS = fs.readFileSync(path.join(__dirname, 'theme.css'), 'utf8');
 // Only bundled in the Windows build's files list (see electron-builder.windows.yml)
@@ -26,6 +39,15 @@ const ICONS_JS = fs.readFileSync(path.join(__dirname, 'icons.js'), 'utf8');
 const BATCH_SELECT_JS = fs.readFileSync(path.join(__dirname, 'batch-select.js'), 'utf8');
 const FILE_PICKER_JS = fs.readFileSync(path.join(__dirname, 'file-picker.js'), 'utf8');
 const APPROVAL_HOTKEY_JS = fs.readFileSync(path.join(__dirname, 'approval-hotkey.js'), 'utf8');
+const MODE_SWITCH_JS = fs.readFileSync(path.join(__dirname, 'mode-switch.js'), 'utf8');
+const USAGE_COST_JS = fs.readFileSync(path.join(__dirname, 'usage-cost.js'), 'utf8');
+const INFO_PANEL_JS = fs.readFileSync(path.join(__dirname, 'info-panel.js'), 'utf8');
+const AGENT_TITLE_JS = fs.readFileSync(path.join(__dirname, 'agent-title.js'), 'utf8');
+const STREAM_EFFECT_JS = fs.readFileSync(path.join(__dirname, 'stream-effect.js'), 'utf8');
+const SIDE_CHAT_JS = fs.readFileSync(path.join(__dirname, 'side-chat-ui.js'), 'utf8');
+const ERROR_CARD_JS = fs.readFileSync(path.join(__dirname, 'error-card.js'), 'utf8');
+const GLASS_JS = fs.readFileSync(path.join(__dirname, 'glass.js'), 'utf8');
+const PET_JS = ['pet-states.js', 'pet.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 // Optional: the archived-sessions page. A build or checkout without the file
 // still starts; the page just isn't injected.
 let ARCHIVED_PAGE_JS = '';
@@ -39,8 +61,8 @@ try {
 // the Windows build's own copy (see installLatestDsh below) means a real
 // npm install, which can run well past what feels instant. Without this a
 // first-time recipient gets a blank/frozen-looking window for however long
-// that takes. Inline (no separate file) since it never needs the dshfont://
-// protocol or any of the theme JS — it's off-screen again as soon as the
+// that takes. Inline (no separate file) since it never needs
+// any of the theme JS — it's off-screen again as soon as the
 // real window is ready.
 const LOADING_HTML = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
@@ -51,6 +73,10 @@ const LOADING_HTML = `<!DOCTYPE html>
     border-top-color:rgb(204,120,92); animation:spin 0.8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
   #status { color:rgb(70,65,58); font-size:13px; }
+  @media (prefers-color-scheme: dark) {
+    body { background:#181716; }
+    #status { color:rgb(190,184,172); }
+  }
 </style></head>
 <body><div class="spinner"></div><div id="status">正在准备 DeepSeek…</div></body></html>`;
 
@@ -160,36 +186,6 @@ ipcMain.handle('dsh-desktop:pick-folders', async (event) => {
   return canceled ? [] : filePaths;
 });
 
-// The bundled fonts live on disk, but the page is served from
-// http://127.0.0.1:3080 — Chromium blocks file:// subresources from an http
-// origin, and fonts are CORS-checked on top of that. So serve them over a
-// privileged custom scheme with CORS enabled instead. Must be declared
-// before app ready.
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'dshfont',
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
-  },
-]);
-
-function registerFontProtocol() {
-  protocol.handle('dshfont', (request) => {
-    // dshfont://f/<name>.woff2 — read the name off the pathname, which
-    // preserves case (hostnames get lowercased by the standard scheme).
-    let name;
-    try {
-      name = path.basename(decodeURIComponent(new URL(request.url).pathname));
-    } catch {
-      return new Response('bad request', { status: 400 });
-    }
-    const file = path.join(__dirname, 'fonts', name);
-    if (!file.startsWith(path.join(__dirname, 'fonts') + path.sep)) {
-      return new Response('forbidden', { status: 403 });
-    }
-    return net.fetch(pathToFileURL(file).toString());
-  });
-}
-
 // ── Getting a DSH web server to talk to ─────────────────────────────────
 //
 // Two ways this app can end up with something at DSH_URL:
@@ -203,9 +199,29 @@ function registerFontProtocol() {
 // blank window pointed at a server that doesn't exist.
 
 let dshChild = null; // only set if THIS process spawned dsh — only then do we kill it on quit
+let dshLaunchUrl = null; // tokenized URL printed by the dsh we spawned
 let dshBinPath = null; // the dsh bin we spawned, kept so the archive page can restart the same copy
 let mainWindow = null; // the dsh window; the archive page's dialog and reload target
 let quitting = false; // set in before-quit so a restart can't respawn dsh after the app is gone
+
+function isDshUrl(url) {
+  try {
+    return new URL(url).origin === DSH_URL;
+  } catch {
+    return false;
+  }
+}
+
+// Wait for the child we spawned to print its URL: the port answers 401 a moment
+// before that, and loading too early lands on the "Connect to this Host" page.
+async function waitForLaunchUrl(timeoutMs) {
+  const start = Date.now();
+  while (!dshLaunchUrl) {
+    if (!dshChild) throw new Error('dsh web 启动后立即退出了');
+    if (Date.now() - start > timeoutMs) throw new Error('dsh web 没有给出访问地址，启动超时');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
 
 function pingDsh(timeoutMs) {
   return new Promise((resolve) => {
@@ -236,16 +252,35 @@ function unzip(zipPath, destDir) {
   });
 }
 
+function dshIsRecentEnough(bin) {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(bin), '..', 'package.json'), 'utf8'));
+    const [major, minor] = pkg.version.split('.').map(Number);
+    const [needMajor, needMinor] = MIN_DSH_VERSION;
+    return major > needMajor || (major === needMajor && minor >= needMinor);
+  } catch {
+    return false;
+  }
+}
+
 async function vendoredDshBin() {
   const devBin = dshBinIn(path.join(__dirname, 'dsh-vendor'));
   if (devBin) return devBin;
 
   const extractedDir = path.join(app.getPath('userData'), 'dsh-vendor');
   const extractedBin = dshBinIn(extractedDir);
-  if (extractedBin) return extractedBin;
+  if (extractedBin && dshIsRecentEnough(extractedBin)) return extractedBin;
 
   const zip = path.join(process.resourcesPath || '', 'dsh-vendor.zip');
-  if (!fs.existsSync(zip)) return null;
+  if (!fs.existsSync(zip)) {
+    if (!extractedBin) return null;
+    throw new Error(
+      `内置的 DeepSeek Harness 版本太旧（需要 ${MIN_DSH_VERSION.join('.')} 以上）。\n\n` +
+        `请运行仓库里的 scripts/upgrade-install.sh 升级：\n${extractedDir}`
+    );
+  }
+  // Left over from an older install of this app: replace it with the bundled one.
+  if (extractedBin) fs.rmSync(extractedDir, { recursive: true, force: true });
   await unzip(zip, app.getPath('userData'));
   return dshBinIn(extractedDir);
 }
@@ -311,6 +346,16 @@ function waitForDsh(timeoutMs) {
   });
 }
 
+// dsh makes its default folder only once. If it was deleted since, every
+// message sent there fails, so put an empty one back.
+function restoreDefaultWorkspace() {
+  try {
+    const { global: g, tables } = JSON.parse(fs.readFileSync(path.join(DSH_HOME, 'storages', 'workspace.json'), 'utf8'));
+    const dir = tables.workspaces[g.defaultWorkspaceId]?.path;
+    if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  } catch {} // first launch: nothing recorded yet
+}
+
 function spawnVendoredDsh(binPath) {
   // process.execPath + ELECTRON_RUN_AS_NODE makes Electron's OWN bundled
   // Node runtime execute this script, so a recipient doesn't need Node.js
@@ -330,6 +375,7 @@ function spawnVendoredDsh(binPath) {
     .split(',')
     .map((h) => h.trim())
     .filter(Boolean);
+  restoreDefaultWorkspace();
   // --no-open is required from dsh 0.1.0-rc.8 onward: that release made
   // `dsh web` open the default browser on startup. Harmless when you run it
   // yourself from a terminal, wrong here — this app IS the window, so every
@@ -343,7 +389,21 @@ function spawnVendoredDsh(binPath) {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     stdio: 'pipe',
   });
-  child.stdout.on('data', (d) => process.stdout.write(`[dsh] ${d}`));
+  // dsh 0.3 puts every page behind a one-per-process launch token, printed once
+  // as `dsh web: <url>`. Keep that URL for the window, and keep the token out
+  // of our own log.
+  dshLaunchUrl = null;
+  let stdoutTail = '';
+  child.stdout.on('data', (d) => {
+    stdoutTail += d;
+    const lines = stdoutTail.split('\n');
+    stdoutTail = lines.pop();
+    for (const line of lines) {
+      const found = line.match(/^dsh web: (http:\/\/\S+)/);
+      if (found && isDshUrl(found[1])) dshLaunchUrl = found[1];
+      process.stdout.write(`[dsh] ${line.replace(/token=[\w-]+/, 'token=…')}\n`);
+    }
+  });
   child.stderr.on('data', (d) => process.stderr.write(`[dsh] ${d}`));
   child.on('exit', (code) => {
     // Only forget the handle if it is still this child; a restart may already
@@ -356,6 +416,7 @@ function spawnVendoredDsh(binPath) {
 
 async function ensureDsh(loadingWin) {
   if (await pingDsh(800)) return; // already running externally — nothing to do, nothing to clean up
+  applyPendingDeletes();
 
   if (process.platform === 'win32') {
     const destDir = path.join(app.getPath('userData'), 'dsh-latest');
@@ -372,7 +433,7 @@ async function ensureDsh(loadingWin) {
     setLoadingStatus(loadingWin, '正在启动…');
     dshBinPath = bin;
     dshChild = spawnVendoredDsh(bin);
-    await waitForDsh(60000); // more generous than the mac timeout — first boot of a freshly npm-installed copy, not a pre-vetted vendored one
+    await waitForLaunchUrl(60000); // first boot of a freshly npm-installed copy
     return;
   }
 
@@ -388,7 +449,7 @@ async function ensureDsh(loadingWin) {
   setLoadingStatus(loadingWin, '正在启动…');
   dshBinPath = bin;
   dshChild = spawnVendoredDsh(bin);
-  await waitForDsh(30000);
+  await waitForLaunchUrl(60000); // first boot after an upgrade rebuilds its caches
 }
 
 app.on('before-quit', () => {
@@ -407,7 +468,6 @@ app.on('before-quit', () => {
 const CANNOT_MANAGE_REASON = '当前 dsh 不是由本应用启动的，无法在这里恢复或删除（只能查看）';
 const ARCHIVE_STOP_TIMEOUT_MS = 10000;
 const ARCHIVE_START_TIMEOUT_MS = 30000;
-const SESSION_LIST_TIMEOUT_MS = 5000;
 const ARCHIVE_MAX_IDS = 200;
 const ARCHIVE_DIALOG_MAX_TITLES = 8;
 const ARCHIVE_TITLE_MAX_CHARS = 60;
@@ -422,6 +482,14 @@ function isDshSender(event) {
   return senderUrl === DSH_URL || senderUrl.startsWith(DSH_URL + '/');
 }
 
+registerChatMode({ isDshSender, background: windowBackground, dshHome: DSH_HOME });
+registerBalance({ isDshSender, dshHome: DSH_HOME });
+registerPanelInfo({ isDshSender, dshHome: DSH_HOME });
+registerSideChat({ isDshSender, dshHome: DSH_HOME });
+// Test runs set this so their windows never appear on the desktop.
+const HIDDEN = process.env.DSH_DESKTOP_HIDDEN === '1';
+if (HIDDEN && app.dock) app.dock.hide();
+
 function ownsLiveDsh() {
   return !!dshChild && dshChild.exitCode === null && dshChild.signalCode === null;
 }
@@ -434,60 +502,30 @@ function childHasExited(child) {
   return child.exitCode !== null || child.signalCode !== null;
 }
 
-// Read-only titles lookup. The only RPC this code ever sends is session.list
-// (no pagination: the host's cursor is unimplemented and the response has no
-// next cursor). Any failure resolves to an empty map, so the list still shows
-// up, just without titles. Titles come from projections.values.title, which
-// is a string or null; cold sessions without a projection snapshot get null.
-function fetchSessionTitles() {
-  return new Promise((resolve) => {
-    const rpcId = crypto.randomUUID();
-    const body = JSON.stringify({ type: 'client-request', rpcId, method: 'session.list', payload: {} });
-    let settled = false;
-    let timer = null;
-    let req = null;
-    const finish = (titles) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (req) req.destroy();
-      resolve(titles);
-    };
-    req = http.request(
-      {
-        host: '127.0.0.1',
-        port: DSH_PORT,
-        path: '/api/session.list',
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (chunk) => chunks.push(chunk));
-        res.on('error', () => finish(new Map()));
-        res.on('end', () => {
-          try {
-            if (res.statusCode !== 200) return finish(new Map());
-            const msg = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            if (msg.rpcId !== rpcId || !msg.result || msg.result.ok !== true) return finish(new Map());
-            const titles = new Map();
-            for (const item of msg.result.value.items || []) {
-              const title = item && item.projections && item.projections.values && item.projections.values.title;
-              if (item && typeof item.sessionId === 'string') {
-                titles.set(item.sessionId, typeof title === 'string' ? title : null);
-              }
-            }
-            finish(titles);
-          } catch {
-            finish(new Map());
-          }
-        });
+// Titles come from dsh's own projection cache (one file per session). dsh 0.3
+// put its HTTP API behind a login, so asking the server no longer works. A
+// session without a cache file just has no title here.
+async function fetchSessionTitles() {
+  const dir = path.join(DSH_HOME, 'storages', 'session_projcache', 'sessions');
+  const titles = new Map();
+  let names = [];
+  try {
+    names = await fs.promises.readdir(dir);
+  } catch {
+    return titles;
+  }
+  await Promise.all(
+    names.filter((n) => n.endsWith('.json')).map(async (name) => {
+      try {
+        const data = JSON.parse(await fs.promises.readFile(path.join(dir, name), 'utf8'));
+        const title = data.record?.rows?.title?.val;
+        titles.set(name.slice(0, -5), typeof title === 'string' ? title : null);
+      } catch {
+        // half-written or damaged cache file — skip it
       }
-    );
-    req.on('error', () => finish(new Map()));
-    timer = setTimeout(() => finish(new Map()), SESSION_LIST_TIMEOUT_MS);
-    req.end(body);
-  });
+    })
+  );
+  return titles;
 }
 
 // Validate renderer-supplied ids before they reach the native dialog or the
@@ -523,10 +561,9 @@ async function confirmArchiveAction(action, ids, titles) {
     return `· ${title ? oneLine(title) : '（无标题）'}`;
   });
   if (ids.length > ARCHIVE_DIALOG_MAX_TITLES) lines.push(`等共 ${ids.length} 个`);
-  const notes = ['dsh 会短暂重启一次，正在运行的会话会被中断。'];
-  if (!restore) {
-    notes.push('会话文件会被移动到 ~/.dsh/trash/<时间>/，不会立即彻底删除，必要时可手动移回。');
-  }
+  const notes = restore
+    ? ['dsh 会短暂重启一次，正在运行的会话会被中断。']
+    : ['会话会立即从列表里消失；文件在下次启动时移到回收区 trash/，必要时可手动移回。'];
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
   const { response } = await dialog.showMessageBox(win, {
     type: restore ? 'question' : 'warning',
@@ -577,12 +614,52 @@ function restartDshIfDown() {
       if (ownsLiveDsh() || (await isPortListening(DSH_PORT, 500))) return;
       if (!dshBinPath) throw new Error('找不到 dsh 的启动文件，请手动运行 dsh web');
       dshChild = spawnVendoredDsh(dshBinPath);
-      await waitForDsh(ARCHIVE_START_TIMEOUT_MS);
+      await waitForLaunchUrl(ARCHIVE_START_TIMEOUT_MS);
     } finally {
       dshRestarting = null;
     }
   })();
   return dshRestarting;
+}
+
+// Deleting does not restart dsh. dsh keeps workspace.json in memory and has no
+// delete call, so the ids are queued (the sessions are already archived, hence
+// out of the sidebar) and removed at the next launch, before dsh starts.
+const PENDING_DELETE_FILE = path.join(DSH_HOME, 'desktop-pending-delete.json');
+
+function readPendingDeletes() {
+  try {
+    const ids = JSON.parse(fs.readFileSync(PENDING_DELETE_FILE, 'utf8'));
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingDeletes(ids) {
+  if (!ids.length) return fs.rmSync(PENDING_DELETE_FILE, { force: true });
+  fs.writeFileSync(PENDING_DELETE_FILE + '.tmp', JSON.stringify([...new Set(ids)]), { mode: 0o600 });
+  fs.renameSync(PENDING_DELETE_FILE + '.tmp', PENDING_DELETE_FILE);
+}
+
+// Archived ids the user can still act on: queued deletions are gone to them.
+function visibleArchivedIds() {
+  const pending = new Set(readPendingDeletes());
+  return listArchivedIds(DSH_HOME).ids.filter((id) => typeof id === 'string' && !pending.has(id));
+}
+
+// Only called while no dsh is running. Anything skipped stays queued.
+function applyPendingDeletes() {
+  const ids = readPendingDeletes();
+  if (!ids.length) return;
+  try {
+    const archived = new Set(listArchivedIds(DSH_HOME).ids);
+    const due = ids.filter((id) => archived.has(id)); // restored meanwhile: keep it
+    const deleted = new Set(deleteSessions(DSH_HOME, due).deleted);
+    writePendingDeletes(due.filter((id) => !deleted.has(id)));
+  } catch (err) {
+    console.error('[pending-delete]', err.message);
+  }
 }
 
 // confirmFn is optional: the cleanup page's archived-all passes its own dialog.
@@ -595,17 +672,22 @@ async function runArchiveAction(action, ids, confirmFn) {
   // dsh could have gone away while the dialog was open.
   if (!ownsLiveDsh()) return { ok: false, error: CANNOT_MANAGE_REASON };
 
+  if (action === 'delete') {
+    try {
+      writePendingDeletes([...readPendingDeletes(), ...ids]);
+    } catch (err) {
+      return { ok: false, error: `删除失败：${err.message}` };
+    }
+    return { ok: true, done: ids.length };
+  }
+
   let stopErr = null;
   let opErr = null;
   let done = 0;
   try {
     await stopOwnedDsh();
     try {
-      if (action === 'restore') {
-        done = unarchive(DSH_HOME, ids).restored.length;
-      } else {
-        done = deleteSessions(DSH_HOME, ids).deleted.length;
-      }
+      done = unarchive(DSH_HOME, ids).restored.length;
     } catch (err) {
       opErr = err;
     }
@@ -623,7 +705,7 @@ async function runArchiveAction(action, ids, confirmFn) {
 
   const problems = [];
   if (stopErr) problems.push(stopErr.message);
-  if (opErr) problems.push(`${action === 'restore' ? '恢复' : '删除'}失败：${opErr.message}`);
+  if (opErr) problems.push(`恢复失败：${opErr.message}`);
   if (restartErr) problems.push(`dsh 重新启动失败：${restartErr.message}`);
   if (problems.length) return { ok: false, error: problems.join('；') };
 
@@ -640,7 +722,7 @@ ipcMain.handle('dsh-desktop:archived-list', async (event) => {
   const canManage = ownsLiveDsh();
   let ids;
   try {
-    ids = listArchivedIds(DSH_HOME).ids.filter((id) => typeof id === 'string');
+    ids = visibleArchivedIds();
   } catch (err) {
     return { ok: false, canManage, reason: `读取归档列表失败：${err.message}`, items: [] };
   }
@@ -655,7 +737,7 @@ ipcMain.handle('dsh-desktop:archived-apply', async (event, action, ids) => {
   if (action !== 'restore' && action !== 'delete') return { ok: false, error: '未知操作' };
   let archivedIds;
   try {
-    archivedIds = listArchivedIds(DSH_HOME).ids.filter((id) => typeof id === 'string');
+    archivedIds = visibleArchivedIds();
   } catch (err) {
     return { ok: false, error: `读取归档列表失败：${err.message}` };
   }
@@ -824,7 +906,7 @@ ipcMain.handle('dsh-desktop:cleanup-info', (event) => {
   }
 
   try {
-    archived.count = listArchivedIds(DSH_HOME).ids.filter((id) => typeof id === 'string').length;
+    archived.count = visibleArchivedIds().length;
   } catch {
     archived.count = 0;
   }
@@ -954,7 +1036,7 @@ async function cleanupArchivedAll() {
   if (!ownsLiveDsh()) return { ok: false, error: CANNOT_MANAGE_REASON };
   let archivedIds;
   try {
-    archivedIds = listArchivedIds(DSH_HOME).ids.filter((id) => typeof id === 'string');
+    archivedIds = visibleArchivedIds();
   } catch (err) {
     return { ok: false, error: `读取归档列表失败：${err.message}` };
   }
@@ -967,7 +1049,7 @@ async function cleanupArchivedAll() {
     const r = await runArchiveAction('delete', checked.ids, () =>
       confirmCleanupDialog(
         '删除全部归档会话',
-        `将永久删除全部 ${n} 个已归档会话，会话文件先移到回收区，dsh 会短暂重启一次，正在运行的会话会被中断。`,
+        `将删除全部 ${n} 个已归档会话，会话文件在下次启动时移到回收区。`,
         '移入回收区的文件仍占用空间，需再执行“清空回收区”才会彻底删除。此操作不可恢复。'
       )
     );
@@ -1001,12 +1083,13 @@ ipcMain.handle('dsh-desktop:cleanup-apply', async (event, kind) => {
 // match.
 function createWindow() {
   const win = new BrowserWindow({
+    show: !HIDDEN,
     width: 1200,
     height: 800,
     minWidth: 800,
     minHeight: 600,
     title: 'DSH Desktop',
-    backgroundColor: '#faf9f5',
+    backgroundColor: windowBackground(),
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 } }
       : {}),
@@ -1017,7 +1100,7 @@ function createWindow() {
     },
   });
 
-  win.loadURL(DSH_URL);
+  win.loadURL(dshLaunchUrl || DSH_URL);
   mainWindow = win;
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
@@ -1028,7 +1111,7 @@ function createWindow() {
   // in-app window), and a plain navigation would replace the dsh page — and
   // the dom-ready hook below would then inject theme scripts into whatever
   // site that was. Web links go to the system browser instead, and only
-  // http(s): handing file:, dshfont: or custom schemes to shell.openExternal
+  // http(s): handing file: or custom schemes to shell.openExternal
   // is how a rendered link turns into local code execution.
   const openExternalSafely = (url) => {
     try {
@@ -1048,7 +1131,13 @@ function createWindow() {
     openExternalSafely(url);
   });
 
-  const applyTheme = () => {
+  // Inject once per document: switching sessions is a pushState that keeps the
+  // document, so re-running every script only stacked more MutationObservers.
+  const applyTheme = async () => {
+    const already = await win.webContents
+      .executeJavaScript('(() => { if (window.__dshThemeApplied) return true; window.__dshThemeApplied = true; return false; })()')
+      .catch(() => true);
+    if (already) return;
     win.webContents.insertCSS(THEME_CSS);
     if (process.platform !== 'darwin') win.webContents.insertCSS(WINDOWS_OVERRIDES_CSS);
     win.webContents.executeJavaScript(LABEL_TWEAKS_JS);
@@ -1060,6 +1149,15 @@ function createWindow() {
     win.webContents.executeJavaScript(FILE_PICKER_JS);
     if (ARCHIVED_PAGE_JS) win.webContents.executeJavaScript(ARCHIVED_PAGE_JS);
     win.webContents.executeJavaScript(APPROVAL_HOTKEY_JS);
+    win.webContents.executeJavaScript(MODE_SWITCH_JS);
+    win.webContents.executeJavaScript(USAGE_COST_JS);
+    win.webContents.executeJavaScript(INFO_PANEL_JS);
+    win.webContents.executeJavaScript(AGENT_TITLE_JS);
+    win.webContents.executeJavaScript(STREAM_EFFECT_JS);
+    win.webContents.executeJavaScript(PET_JS);
+    win.webContents.executeJavaScript(GLASS_JS);
+    win.webContents.executeJavaScript(ERROR_CARD_JS);
+    win.webContents.executeJavaScript(SIDE_CHAT_JS);
   };
   win.webContents.on('dom-ready', applyTheme);
   win.webContents.on('did-navigate-in-page', applyTheme);
@@ -1067,13 +1165,14 @@ function createWindow() {
 
 function createLoadingWindow() {
   const win = new BrowserWindow({
+    show: !HIDDEN,
     width: 360,
     height: 200,
     resizable: false,
     minimizable: false,
     maximizable: false,
     title: 'DSH Desktop',
-    backgroundColor: '#faf9f5',
+    backgroundColor: windowBackground(),
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 } }
       : {}),
@@ -1084,7 +1183,6 @@ function createLoadingWindow() {
 }
 
 app.whenReady().then(async () => {
-  registerFontProtocol();
   const loadingWin = createLoadingWindow();
   try {
     await ensureDsh(loadingWin);
@@ -1096,6 +1194,12 @@ app.whenReady().then(async () => {
   }
   createWindow();
   if (!loadingWin.isDestroyed()) loadingWin.close();
+});
+
+// macOS keeps the app alive after the window closes; clicking the Dock icon
+// has to bring a window back.
+app.on('activate', () => {
+  if (app.isReady() && !mainWindow && (dshLaunchUrl || !dshBinPath) && BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
 app.on('window-all-closed', () => {

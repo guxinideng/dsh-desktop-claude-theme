@@ -23,6 +23,7 @@ Pre-built installers are on the [Releases page](https://github.com/guxinideng/ds
 
 ```bash
 npm install
+bash native/build.sh   # the Liquid Glass 聊天 / Agent switch (needs Xcode tools)
 npm run build:personal
 ```
 
@@ -33,6 +34,7 @@ pinned copy of `@deepseek-ai/dsh` and starts it automatically:
 
 ```bash
 npm install
+bash native/build.sh
 npm run build:public
 ```
 
@@ -72,7 +74,9 @@ npm install
 npm start
 ```
 
-Requires `dsh web` already running at `127.0.0.1:3080`.
+Requires `dsh web` already running at `127.0.0.1:3080`. With dsh 0.3 the window
+first shows a "Connect to this Host" page: paste the tokenized URL that `dsh web`
+printed. The builds that start dsh themselves do this automatically.
 
 ## Status / caveats
 
@@ -83,7 +87,7 @@ Requires `dsh web` already running at `127.0.0.1:3080`.
   project), so macOS Gatekeeper will call it unidentified on first open —
   right-click → Open once to get past that. Windows SmartScreen will
   likely show a similar "unknown publisher" warning.
-- **The mac public build is pinned to dsh `0.1.0-rc.6`; the Windows build
+- **The mac public build is pinned to dsh `0.3.0-rc.4`; the Windows build
   always fetches the latest.** This app's theme works by targeting dsh's
   own CSS class names, which are build-hashed and can change on any dsh
   release. Pinning (mac) means it's tested against a known-good version but
@@ -114,5 +118,4 @@ dsh can run commands on your machine, so **whoever holds the gateway token can r
 ## License
 
 The code in this repository is MIT-licensed — see `LICENSE`. It bundles
-DeepSeek Harness (MIT) and two open-source fonts (SIL OFL 1.1) in the
-public build; see `NOTICE.md` for full attribution.
+DeepSeek Harness (MIT) in the public build; see `NOTICE.md` for full attribution.

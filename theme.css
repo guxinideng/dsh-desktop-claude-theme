@@ -96,6 +96,8 @@ body {
 }
 
 body[data-ds-dark-theme] {
+  /* file and task cards: the page's warm grey, not dsh's blue-grey */
+  --dsw-alias-card-fill: rgb(36, 34, 32) !important;
   /* Warmth here is deliberately much subtler than in the light palette.
      An earlier pass carried the cream theme's warmth straight over —
      base rgb(26,23,21), body text rgb(236,230,222), secondary text
@@ -289,35 +291,30 @@ body[data-ds-dark-theme] {
   background: rgba(204, 120, 92, 0.25);
 }
 
-/* Keyboard focus gets a visible terracotta ring; mouse clicks stay clean.
-   Scoped to genuinely interactive controls only — a bare `:focus-visible`
-   also matches the large tabindex="0" containers this app uses for its
-   scroll region and expandable rows, which drew a full-width outline box
-   around whole sections of the page. */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[role="tab"]:focus-visible,
-[role="menuitem"]:focus-visible {
-  outline: 2px solid rgba(204, 120, 92, 0.65);
-  outline-offset: 2px;
+/* No focus rings anywhere. The composer card's own terracotta glow
+   (.ds-composer-card:focus-within) is the one exception. */
+*:focus,
+*:focus-visible {
+  outline: none !important;
+}
+/* dsh also draws rings with box-shadow and borders, all from this colour. */
+*,
+*::before,
+*::after {
+  --dsw-focus-ring-color: transparent !important;
+  --dsw-focus-ring-width: 0px !important;
 }
 
 /* Sidebar search input: no focus ring of its own. The capsule around it
    shows focus instead, so keyboard users still see where they are. */
-[class*="qDHVXG_searchInput"]:focus,
-[class*="qDHVXG_searchInput"]:focus-visible {
+[class*="bhn1Oq_searchInput"]:focus,
+[class*="bhn1Oq_searchInput"]:focus-visible {
   outline: none !important;
   box-shadow: none !important;
   border-color: transparent !important;
 }
-[class~="qDHVXG_search"] {
+[class~="bhn1Oq_search"] {
   transition: border-color 0.15s ease;
-}
-[class~="qDHVXG_search"]:focus-within {
-  border-color: var(--dsw-alias-border-l3) !important;
 }
 
 /* Buttons and session rows ease between states instead of snapping. */
@@ -337,6 +334,14 @@ button[aria-label="发送消息"]:active {
   transform: scale(0.96);
 }
 
+/* Resting composer: dsh ships a pure-black hairline + glow, a grey smear on
+   cream. Warm-dark ink instead; dark mode keeps dsh's own. */
+body:not([data-ds-dark-theme]) .ds-composer-card:not(:focus-within) {
+  box-shadow: 0 0 0 0.5px rgba(50, 44, 38, 0.16),
+    0 4px 16px rgba(50, 44, 38, 0.05),
+    0 0 24px rgba(50, 44, 38, 0.03) !important;
+}
+
 /* Composer: soft accent halo while typing.
    Targets .ds-composer-card, a stable class label-tweaks.js puts on the
    actual rounded input card. Matching `[class*="_composer"]` instead hit
@@ -347,24 +352,55 @@ button[aria-label="发送消息"]:active {
     0 4px 18px rgba(40, 36, 32, 0.06) !important;
 }
 
-/* Run status line: show the elapsed time before the label, not after.
-   The app renders `Deep diving...` as a bare text node followed by a
-   .turnStatusClock span, so reversing the flex direction reorders them
-   without touching the DOM; the clock's margin flips to match. */
-[class*="turnStatus"]:not([class*="turnStatusClock"]) {
-  display: inline-flex;
-  flex-direction: row-reverse;
-  align-items: baseline;
+/* Run status line: the 0.3 whale tail, followed by the 0.1 wording and sweep.
+   label-tweaks.js adds .ds-diving next to dsh's own label, which is hidden. */
+[data-chat-running] .ds-diving ~ *,
+[data-chat-running] [class*="_runningContent"]:has(.ds-diving) > [class*="_runningText"] {
+  display: none !important;
 }
-[class*="turnStatusClock"] {
-  margin-left: 0 !important;
-  margin-right: 8px !important;
+.ds-diving {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg,
+    var(--dsw-static-deepseek-500, #4d6bfe) 0%, var(--dsw-static-deepseek-500, #4d6bfe) 40%,
+    var(--dsw-static-deepseek-200, #c5d0ff) 50%,
+    var(--dsw-static-deepseek-500, #4d6bfe) 60%, var(--dsw-static-deepseek-500, #4d6bfe) 100%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ds-diving-sweep 1.8s linear infinite;
+}
+.ds-diving-clock {
+  font-size: 13px;
+  font-weight: 400;
+  margin-right: 8px;
+  color: var(--dsw-alias-label-caption);
+  -webkit-text-fill-color: var(--dsw-alias-label-caption);
+}
+@keyframes ds-diving-sweep {
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-diving {
+    animation: none;
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
 }
 
 /* Menus, popovers and the settings dialog: softer, warmer shadow. */
 [role="menu"],
 [role="dialog"] {
   box-shadow: 0 8px 32px rgba(40, 36, 32, 0.14) !important;
+}
+/* A menu body inside a menu shell must not cast a second shadow. */
+[class*="_surface"] [role="menu"] {
+  box-shadow: none !important;
 }
 
 /* One quiet entrance for newly streamed conversation blocks. */
@@ -434,17 +470,27 @@ body * {
   box-sizing: border-box !important;
 }
 
-/* Collapsed (icon rail) state. The rail's 56px track is sized to fit its
-   contents exactly — ~10px of inner padding either side of a 36px icon —
-   so it has no spare width at all, and the card's 24px of horizontal
-   margin was cutting the icons in half. Widening the track by exactly
-   that 24px keeps the card's interior at the 56px the rail was designed
-   for, so the icons fit as intended while the card keeps the same 16px
-   left gutter it has when expanded. Overriding the track (set inline by
-   the sidebar's own resize logic) is safe here specifically because the
-   collapsed width is a fixed constant, not a user-dragged one. */
+/* Collapsed (icon rail) state. The app's 56px track is sized to its icons,
+   so the card's 24px of side margin would cut them in half. The frame gives
+   those 24px as padding and the card keeps the track's full 56px. Never set
+   grid-template-columns here: that forced the right sidebar's column to 0, so
+   it covered the send button and the user's own messages instead of pushing
+   them aside. The user wants it pushed, not covered. */
 [data-sidebar-collapsed="true"] {
-  grid-template-columns: 80px minmax(0px, 1fr) 0px !important;
+  box-sizing: border-box !important;
+  padding-left: 24px !important;
+}
+[data-sidebar-collapsed="true"] > [class*="sidebarCol"] {
+  margin-left: -8px !important;
+}
+/* in step with the app's own fold, so nothing jumps by those 24px */
+[class*="pI_x6G_frame"][data-animating] {
+  transition: grid-template-columns var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    padding-left var(--ds-transition-duration-slow) var(--ds-ease-in-out) !important;
+}
+[class*="pI_x6G_frame"][data-animating] > [class*="sidebarCol"] {
+  transition: margin-left var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    background-color 0.16s ease, box-shadow 0.16s ease !important;
 }
 
 /* Contact + key + ambient, the standard three-part shadow model, rather
@@ -491,14 +537,14 @@ body:not([data-ds-dark-theme]) [class*="sidebarCol"] {
 
 /* ── Density pass ────────────────────────────────────────────────────── */
 
-/* Stats line under the composer: only the first item stays visible. The
-   rest fade in on hover. Opacity, not display, so the row never reflows.
-   label-tweaks.js sets the full text as the row's title. */
-[class*="FJxK0a_root"] > :nth-child(n+2) {
+/* Stats under the composer: only the run stats (rounds, speed) stay visible;
+   token usage fades in on hover. Opacity, not display, so nothing reflows. */
+[data-composer-stat="usage"] {
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-[class*="FJxK0a_root"]:hover > * {
+[data-composer-dock]:hover [data-composer-stat="usage"],
+[data-composer-stat="usage"]:focus-within {
   opacity: 1;
 }
 
@@ -520,88 +566,74 @@ body:not([data-ds-dark-theme]) [class*="sidebarCol"] {
   display: none !important;
 }
 
-/* Top-bar session log button: hidden. It is still in the DOM, and
-   label-tweaks.js calls click() on it from the session row menu's
-   "下载会话" item. click() works on display:none elements. */
-[class*="nL4_yW_sessionLogButton"] {
-  display: none !important;
-}
-
 /* Sidebar header row: search, view-options and add icons are all hidden until
    the row is hovered or focused. The search button has its own class
    (searchButton, not iconButton) and lives in a different wrapper from the
    other two, so the whole header (sectionHeader) drives the reveal. */
-[class*="qDHVXG_iconButton"],
-[class*="qDHVXG_searchButton"] {
+[class*="bhn1Oq_iconButton"],
+[class*="bhn1Oq_searchButton"] {
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-[class*="qDHVXG_sectionHeader"]:is(:hover, :focus-within) [class*="qDHVXG_iconButton"],
-[class*="qDHVXG_sectionHeader"]:is(:hover, :focus-within) [class*="qDHVXG_searchButton"],
+[class*="bhn1Oq_sectionHeader"]:is(:hover, :focus-within) [class*="bhn1Oq_iconButton"],
+[class*="bhn1Oq_sectionHeader"]:is(:hover, :focus-within) [class*="bhn1Oq_searchButton"],
 /* Keep the row visible while the search input has text, even after blur. */
-[class*="qDHVXG_sectionHeader"]:has([class*="qDHVXG_searchInput"]:not(:placeholder-shown))
-  [class*="qDHVXG_iconButton"],
-[class*="qDHVXG_sectionHeader"]:has([class*="qDHVXG_searchInput"]:not(:placeholder-shown))
-  [class*="qDHVXG_searchButton"] {
+[class*="bhn1Oq_sectionHeader"]:has([class*="bhn1Oq_searchInput"]:not(:placeholder-shown))
+  [class*="bhn1Oq_iconButton"],
+[class*="bhn1Oq_sectionHeader"]:has([class*="bhn1Oq_searchInput"]:not(:placeholder-shown))
+  [class*="bhn1Oq_searchButton"] {
   opacity: 1;
 }
 
-/* Collapsed rail (container has qDHVXG_rail): all three icons stay visible.
+/* Collapsed rail (container has bhn1Oq_rail): all three icons stay visible.
    Specificity is above the hidden rule, so no !important. */
-[class*="qDHVXG_rail"] [class*="qDHVXG_iconButton"],
-[class*="qDHVXG_rail"] [class*="qDHVXG_searchButton"] {
+[class*="bhn1Oq_rail"] [class*="bhn1Oq_iconButton"],
+[class*="bhn1Oq_rail"] [class*="bhn1Oq_searchButton"] {
   opacity: 1;
 }
 
 /* Sidebar session overflow button ("展开其余 N 个会话"): hidden. label-tweaks.js
    clicks it once so the full session list shows, and nothing is left blank. */
-[class*="qDHVXG_sessionOverflowButton"] {
+[class*="bhn1Oq_sessionOverflowButton"] {
   display: none !important;
-}
-
-/* Sidebar session list: fills the sidebar height and scrolls inside itself.
-   The flex chain runs from the tree body down to the list. The list itself
-   is matched without the listArea substring, so the chain container is not
-   made a scroller. Its scrollbar is hidden by the global rule below. */
-[class*="qDHVXG_treeBody"],
-[class*="qDHVXG_listArea"] {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-div[class*="qDHVXG_list"]:not([class*="qDHVXG_listArea"]) {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* Session timestamp: hidden. On hover the row actions button (⋯) still
    takes its place, since it is a separate flex item with its own display rule. */
-[class*="YDXeBa_sessionRow"] > [class*="YDXeBa_time"] {
+[class*="YDXeBa_sessionRow"] [class*="YDXeBa_time"] {
   display: none !important;
 }
 
 /* Flat sidebar ("单列表"): body[data-ds-flat] is set by label-tweaks.js when
    there are session rows and no workspace rows. Only this mode is changed. */
 /* Section label reads "最近" (Recent): the dsh text is hidden, ::before draws the new one. */
-body[data-ds-flat="1"] [class*="qDHVXG_sectionLabel"] {
+body[data-ds-flat="1"] [class*="bhn1Oq_sectionLabel"] {
   font-size: 0;
 }
-body[data-ds-flat="1"] [class*="qDHVXG_sectionLabel"]::before {
+body[data-ds-flat="1"] [class*="bhn1Oq_sectionLabel"]::before {
   content: "最近";
   font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary, rgb(129, 133, 140));
 }
-/* Rows: 34px pitch, title aligned with the label. Flat rows have no slot
-   element, so only the row padding moves. An in-progress dot (WithStatus
-   variant) would keep its own position. */
+/* Rows: 34px pitch, title aligned with the label. dsh 0.3 gives every row a
+   leading slot for the status dot; it is taken out of the flow so the title
+   starts at the label's edge and the dot sits in the margin to its left. */
 body[data-ds-flat="1"] [class*="YDXeBa_sessionRow"] {
+  position: relative;
   height: 34px;
   min-height: 34px;
-  padding-left: 4px;
+  padding-left: 11px;
+}
+body[data-ds-flat="1"] [class*="YDXeBa_sessionRow"] > [class*="YDXeBa_slot"] {
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.85);
+  margin: 0;
+}
+body[data-ds-flat="1"] [class*="YDXeBa_sessionRow"] > [class*="YDXeBa_title"] {
+  margin-left: 0;
 }
 
 /* Hide all scrollbars. Scrolling still works with wheel and trackpad. */
@@ -617,16 +649,33 @@ body[data-ds-flat="1"] [class*="YDXeBa_sessionRow"] {
 /* Workspace group headers stay at the top while that group's sessions
    scroll, so the list still shows which workspace it is in. Background
    matches the sidebar layer. */
-[class*="qDHVXG_sectionHeader"] {
+[class*="bhn1Oq_sectionHeader"] {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--dsw-alias-bg-layer-1);
 }
 
-/* Composer tools bar: hide the hover tooltip on the + button only.
-   Tooltips elsewhere are unchanged. */
-[class*="uV2eYG_tools"] [role="tooltip"] {
+/* No hover tooltip on the composer's + button. 0.3 mounts tooltips on body,
+   so the rule keys on the button being hovered or focused. */
+body:has(button[aria-label="添加文件或调用指令"]:is(:hover, :focus-visible)) > [role="tooltip"] {
+  display: none !important;
+}
+
+/* Sidebar: the 插件 row already opens the plugin browser, so the 更多 row
+   beside it (browse / create) is redundant. Kept if 插件 is not pinned. */
+[class*="hHd-Xa_panelList"]:has(button[aria-label="插件"]) [class*="hHd-Xa_moreAnchor"] {
+  display: none !important;
+}
+
+/* Model names: no release badge (1214 and the like). */
+[class*="_7KE1Ra_badgedName"] > [class*="_badge"]:not([class*="badgedName"]) {
+  display: none !important;
+}
+
+/* Session rows: no spinning ring while a session runs. Approval, done and
+   error dots still show. */
+[class*="YDXeBa_sessionRow"] [data-state="ongoing"] {
   display: none !important;
 }
 
@@ -663,20 +712,550 @@ body[data-ds-flat="1"] [class*="YDXeBa_sessionRow"] {
    dark mode, so on a thumbnail the hover state was white-on-white or
    black-on-black. Give it a fixed dark disc and white glyph in both modes.
    Only the colours change; dsh's own hover-to-reveal opacity still applies. */
-button[class*="JVDQca_remove"] {
+button[class*="JVDQca_remove"],
+button[class*="gSkjMW_remove"],
+[data-composer-card] button[class*="_remove"] {
   background: rgba(24, 23, 22, 0.72) !important;
   color: #fff !important;
   box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.35) !important;
 }
 button[class*="JVDQca_remove"] svg,
-button[class*="JVDQca_remove"] svg path {
+button[class*="gSkjMW_remove"] svg,
+[data-composer-card] button[class*="_remove"] svg,
+button[class*="JVDQca_remove"] svg path,
+button[class*="gSkjMW_remove"] svg path,
+[data-composer-card] button[class*="_remove"] svg path {
   color: #fff !important;
   fill: #fff !important;
 }
 
-/* DSH toast: its text color follows label-primary-inverted (white in our
-   theme) but the card background is white, so errors looked blank. Use the
-   normal label color so the message is readable in light and dark. */
-[class*="_toast_"][role="alert"] {
-  color: var(--dsw-alias-label-primary, rgb(40, 36, 30)) !important;
+/* Notices are a dark card in both themes: light text, and actions in the same
+   colour with a line under them. */
+[class*="Qxl3iq_toast"],
+[class*="Qxl3iq_toast"] [class*="Qxl3iq_text"] {
+  color: rgb(245, 241, 234) !important;
+}
+[class*="Qxl3iq_toast"] [class*="Qxl3iq_action"] {
+  color: inherit !important;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Conversation header: no 对话/轨迹 tab row (kept while another view is
+   open, so there is a way back), and no 会话面板 or 更多操作 buttons. */
+[class*="wSkVaW_tabs"]:has([role="tab"]:first-child[aria-selected="true"]) {
+  display: none !important;
+}
+button[class*="ub2S6a_trigger"],
+[class*="wSkVaW_header"] button[aria-label="更多操作"] {
+  display: none !important;
+}
+
+/* Right sidebar start page: a plain centred list (icon, name, shortcut),
+   without cards, descriptions or the large compass. */
+[class*="geFEbW_hero"],
+[class*="geFEbW_entryDescription"] {
+  display: none !important;
+}
+[class*="geFEbW_guide"] {
+  gap: 4px !important;
+}
+[class*="geFEbW_guide"] button[class*="geFEbW_entry"] {
+  min-height: 40px;
+  padding: 8px 12px;
+  gap: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+[class*="geFEbW_guide"] button[class*="geFEbW_entry"]:hover,
+[class*="geFEbW_guide"] button[class*="geFEbW_entry"][aria-expanded="true"] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+[class*="geFEbW_entryIcon"] {
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--dsw-alias-label-primary);
+}
+[data-sidebar-right-guide-entry="files"] [class*="geFEbW_entryIcon"] > *,
+[data-sidebar-right-guide-entry="terminal"] [class*="zjup-W_icon"] > *,
+[class*="geFEbW_moreAnchor"] [class*="geFEbW_entryIcon"] > * {
+  display: none !important;
+}
+[data-sidebar-right-guide-entry="files"] [class*="geFEbW_entryIcon"]::before,
+[data-sidebar-right-guide-entry="terminal"] [class*="zjup-W_icon"]::before,
+[class*="geFEbW_moreAnchor"] [class*="geFEbW_entryIcon"]::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: var(--ds-guide-icon) center / contain no-repeat;
+}
+[data-sidebar-right-guide-entry="files"] {
+  --ds-guide-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M3%207a2%202%200%200%201%202-2h4l2%202h8a2%202%200%200%201%202%202v8a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2z%27/%3E%3C/svg%3E");
+}
+[data-sidebar-right-guide-entry="terminal"] {
+  --ds-guide-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%207l5%205-5%205M12.5%2017H19%27/%3E%3C/svg%3E");
+}
+[class*="geFEbW_moreAnchor"] {
+  --ds-guide-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%277%27%20height%3D%277%27%20rx%3D%271.5%27/%3E%3Crect%20x%3D%273%27%20y%3D%2714%27%20width%3D%277%27%20height%3D%277%27%20rx%3D%271.5%27/%3E%3Crect%20x%3D%2714%27%20y%3D%2714%27%20width%3D%277%27%20height%3D%277%27%20rx%3D%271.5%27/%3E%3Cpath%20d%3D%27M17.5%203.5v6M14.5%206.5h6%27/%3E%3C/svg%3E");
+}
+
+/* Session and workspace rows: no dark hover card. */
+[class*="kxABTG_portal"]:has([class*="YDXeBa_hover"]) {
+  display: none !important;
+}
+
+/* The terminal row has its own markup; match it to the rows above. */
+[class*="geFEbW_guide"] [class*="zjup-W_entry"] {
+  box-sizing: border-box;
+  width: 380px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  gap: 10px;
+  align-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+[class*="geFEbW_guide"] [class*="zjup-W_entry"]:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+[class*="zjup-W_description"] {
+  display: none !important;
+}
+[class*="zjup-W_icon"] {
+  width: 18px !important;
+  height: 18px !important;
+  display: flex;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* Mode menu: names only. */
+[class*="_5cW4aa_itemDesc"] {
+  display: none !important;
+}
+
+/* Composer footer: no turn/step/speed readout (it was cut off mid-number
+   whenever the right sidebar was open). */
+[data-composer-stat="activity"] {
+  display: none !important;
+}
+
+/* Right sidebar, after the reference: one toggle at the top right, no 开始
+   title, no split or full-screen buttons, a hairline under the header. */
+[class*="RifKSG_stripTabs"] [class*="RifKSG_tabQuiet"]:only-child {
+  visibility: hidden;
+}
+[class*="P3OORG_panel"] button[aria-label="分栏"],
+[class*="P3OORG_panel"] button[aria-label="全屏"],
+[class*="geFEbW_moreAnchor"],
+[class*="zjup-W_menu"] {
+  display: none !important;
+}
+[class*="geFEbW_guide"] [class*="geFEbW_entryCell"],
+[class*="geFEbW_guide"] button[class*="geFEbW_entry"],
+[class*="geFEbW_guide"] [class*="zjup-W_entry"] {
+  width: 240px !important;
+}
+/* A lower title bar. One hairline at its foot runs from the left sidebar to the
+   window's right edge, start page included, and the right panel's edge crosses
+   it: from the sidebar card's top down to the card's bottom. */
+[class*="wSkVaW_header"] {
+  height: 48px !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  align-items: center !important;
+}
+[class*="P3OORG_panel"] section[class*="RifKSG_pane"] {
+  border-left: 0 !important;
+  position: relative;
+}
+[class*="P3OORG_panel"] section[class*="RifKSG_pane"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 0.5px solid var(--dsw-alias-border-l2);
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* The right panel's edge never runs to the window's bottom: it stops where the
+   composer does in a conversation (30px up), on the start page too.
+   alignToComposer's inline height still wins when it sets one. */
+div[class*="P3OORG_panel"][class] {
+  height: calc(100% - 30px);
+}
+
+[class*="wSkVaW_header"] {
+  position: relative;
+  overflow: visible !important;
+  /* the app's own line in a conversation doubled ours and came out darker */
+  border-bottom-color: transparent !important;
+}
+[class*="wSkVaW_header"]::after,
+[class*="P3OORG_panel"] section[class*="RifKSG_pane"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 47.5px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  pointer-events: none;
+  z-index: 25;
+}
+[class*="wSkVaW_header"]::after {
+  left: -8px;
+}
+
+/* 聊天 / Agent switch (mode-switch.js), in the title strip. */
+#ds-mode-switch {
+  position: fixed;
+  top: 5px;
+  left: 84px;
+  z-index: 1000;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+}
+#ds-mode-switch button {
+  border: 0;
+  border-radius: 8px;
+  padding: 0 14px;
+  font: 13px/22px var(--dsw-font-family, system-ui, sans-serif);
+  color: var(--dsw-alias-label-secondary, #6e675c);
+  background: transparent;
+  cursor: pointer;
+}
+#ds-mode-switch button[aria-pressed="true"] {
+  color: var(--dsw-alias-label-primary, #282420);
+  background: var(--dsw-alias-bg-layer-2, #fff);
+  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
+}
+
+/* Sidebar bottom row with the chat account (label-tweaks.js). */
+button[aria-label="账号菜单"]:has(.ds-avatar) > svg {
+  display: none !important;
+}
+button[aria-label="账号菜单"] .ds-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-3);
+}
+button[aria-label="账号菜单"] .ds-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+button[aria-label="账号菜单"]:has(.ds-avatar)::after {
+  content: "···";
+  margin-left: auto;
+  color: var(--dsw-alias-label-tertiary);
+}
+button[aria-label="账号菜单"]:has(.ds-avatar) {
+  width: 100%;
+}
+
+/* ── Composer and sidebar pass (label-tweaks.js hooks) ─────────────────── */
+
+/* Model menu: the checked row shows only its check mark, no fill. */
+[role="menuitemradio"][aria-checked="true"],
+[role="menuitemradio"][aria-checked="true"]:hover,
+[role="menuitemradio"][aria-checked="true"]:focus,
+[role="menuitemradio"][aria-checked="true"]:focus-visible {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Composer: no orange halo on focus, the resting grey hairline and shadow
+   stay. The caret keeps the accent colour. */
+body:not([data-ds-dark-theme]) .ds-composer-card:focus-within {
+  box-shadow: 0 0 0 0.5px rgba(50, 44, 38, 0.16),
+    0 4px 16px rgba(50, 44, 38, 0.05),
+    0 0 24px rgba(50, 44, 38, 0.03) !important;
+}
+body[data-ds-dark-theme] .ds-composer-card:focus-within {
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.25) !important;
+}
+[data-composer-input],
+[data-composer-input] * {
+  caret-color: rgb(204, 120, 92);
+}
+
+/* "+" in the composer: no ring around it. */
+button[aria-label="添加文件或调用指令"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Hover-only tooltip bubbles are not drawn. Click-opened ones carry an id
+   (openOnClick) and stay. */
+[role="tooltip"]:not([id]) {
+  display: none !important;
+}
+
+/* No scrollbars anywhere, including the document and the editor. */
+html, body, *, *::before, *::after {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar,
+*::-webkit-scrollbar, *::-webkit-scrollbar-thumb {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+/* Account row: avatar and name only. The "···" is hidden when collapsed
+   and expanded alike. */
+button[aria-label="账号菜单"]:has(.ds-avatar)::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Sidebar card ends at the composer's bottom edge (label-tweaks.js sets
+   --ds-side-h while the composer sits at the window bottom). */
+[class*="sidebarCol"] {
+  height: var(--ds-side-h, calc(100% - 30px)) !important;
+}
+
+/* Run status: elapsed time sits after "Deep diving...". */
+.ds-diving-clock {
+  margin-right: 0;
+  margin-left: 8px;
+}
+
+/* Composer, after Claude Code: the access mode sits in the + menu and only
+   shows on the composer while it is full access. The span keeps its place so
+   dsh's own menu still has something to open from. */
+[data-slot="conversation.input.permission"] > span:not(:has(button[aria-label*="完全"])) {
+  width: 0 !important; min-width: 0 !important; margin: 0 !important;
+  overflow: hidden !important; visibility: hidden;
+}
+/* Start page: folder and mode under the box, model under it on the right. */
+[class*="_composerHero"] > [class*="_heroWorkspaceRow"] { order: 1; margin-top: 8px; }
+[class*="_hero"] > .ds-composer-card [data-slot="conversation.input.model"] > * {
+  position: absolute; top: calc(100% + 16px); right: 8px; z-index: 2;
+}
+
+/* Start page: the headline a size up, fish with it. */
+[class*="pXSMma_headline"] {
+  font-size: 36px !important;
+  line-height: 1.3 !important;
+}
+[class*="pXSMma_fish"]:is(svg) {
+  width: 46px !important;
+  height: 34px !important;
+}
+
+/* One icon size in the sidebar: the collapsed rail drew them at 18px, which
+   also made their lines heavier. The logo keeps its own size. */
+[class*="sidebarCol"] button svg:not([viewBox^="0 0 23"]):not([viewBox^="26"]) {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* 回到底部: centred over the input box, clear of the pet. */
+[class*="toBottomSlot"] {
+  justify-content: center !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* A taller, wider grey behind the account row. */
+[class*="sidebarCol"] button[aria-label="账号菜单"]:has(.ds-avatar) {
+  height: 48px !important;
+  margin: 0 -2px !important;
+  width: calc(100% + 4px) !important;
+  border-radius: 14px !important;
+}
+
+/* Calmer reply text: links and file names in the text colour with a thin
+   underline and no icon, quieter code chips, roomier headings and tables. */
+[class*="markdown"] a,
+button[class*="fileMention"],
+button[class*="fileLink"] {
+  color: inherit !important;
+  text-decoration: underline 1px color-mix(in srgb, currentColor 30%, transparent) !important;
+  text-underline-offset: 4px !important;
+}
+[class*="markdown"] a svg,
+[class*="linkIcon"] {
+  display: none !important;
+}
+[class*="markdown"] :not(pre) > code {
+  background: color-mix(in srgb, currentColor 5%, transparent) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 1px 4px !important;
+  font-size: .88em !important;
+}
+[class*="markdown"] strong {
+  font-weight: 500 !important;
+}
+[class*="markdown"] :is(h1, h2, h3, h4):not(:first-child),
+[class*="markdown"] p:not(:first-child):has(> strong:first-child:last-child) {
+  margin-top: 1.6em !important;
+}
+[class*="markdown"] :is(td, th) {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  line-height: 1.7 !important;
+  vertical-align: top !important;
+}
+[class*="markdown"] :is(td, th):first-child {
+  white-space: nowrap;
+}
+
+/* The header's inner parts match the hairline rule too and drew it twice. */
+[class*="wSkVaW_header"] [class*="wSkVaW_header"]::after {
+  content: none !important;
+}
+
+/* Right panel tabs: the start page is a page, not a tab; + opens the same list
+   as a menu. Names are cut with an ellipsis instead of fading out. */
+[class*="P3OORG_panel"] [role="tab"]:has([data-plugin="@deepseek-ai/dsh-client-ui-sidebar-right"]) {
+  display: none !important;
+}
+[class*="P3OORG_panel"] [class*="RifKSG_stripTabs"],
+[class*="P3OORG_panel"] [class*="RifKSG_tabTitle"],
+[class*="P3OORG_panel"] [class*="RaImla_path"] {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+[class*="P3OORG_panel"] [class*="P3OORG_tabTitle"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The row ends at the hairline, so a tab's own tool row starts below it; tabs
+   take the width of their names and give way to each other. */
+[class*="P3OORG_panel"] [class*="RifKSG_tabHostHeader"] {
+  height: 48px !important;
+  box-sizing: border-box !important;
+}
+[class*="P3OORG_panel"] [class*="RifKSG_stripTabs"] {
+  min-width: 0 !important;
+}
+[class*="P3OORG_panel"] [role="tab"] {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 180px !important;
+  flex: 0 0 auto !important;
+}
+[class*="RifKSG_stripTabs"][data-ds-tight] [role="tab"]:not([aria-selected="true"]) {
+  box-sizing: border-box !important;
+  width: 36px !important;
+}
+[class*="RifKSG_stripTabs"][data-ds-tight] [role="tab"]:not([aria-selected="true"]) [class*="P3OORG_tabTitle"] {
+  font-size: 0 !important;
+}
+[class*="RifKSG_stripTabs"][data-ds-tight] [role="tab"]:not([aria-selected="true"]) [class*="RifKSG_tabClose"] {
+  display: none !important;
+}
+[class*="P3OORG_panel"] [role="tab"][aria-selected="true"] {
+  box-sizing: border-box !important;
+  min-width: 92px !important;
+}
+/* one of our own views is showing, not that tab */
+body[data-ds-view] [class*="P3OORG_panel"] [role="tab"] {
+  background: none !important;
+}
+/* Only the name of the folder or file; a click opens it. */
+[class*="P3OORG_panel"] [class*="RaImla_directory"] {
+  display: none !important;
+}
+[class*="P3OORG_panel"] [class*="RaImla_path"] {
+  display: block !important;
+  cursor: pointer;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+}
+[class*="P3OORG_panel"] [class*="RaImla_path"] > * {
+  display: inline !important;
+}
+
+/* dsh keeps room at the right of a wide conversation for its floating 环境
+   card. The card is hidden here, so the conversation sits in the middle. */
+[class*="wSkVaW_scrollBody"] {
+  padding-right: 0 !important;
+}
+
+/* ---- Menus: one size everywhere (row 36, text 14, corner 16) ---- */
+[role="menu"] button[role^="menuitem"],
+[data-menu-popup] button[role^="menuitem"],
+[role="menu"] button[class*="_7KE1Ra_cell"],
+[role="menu"] .ds-fp-item,
+#ds-add-menu button {
+  min-height: 36px !important;
+  height: auto !important;
+  padding: 7px 10px !important;
+  border-radius: 11px !important;
+  font-size: 14px !important;
+}
+[role="menu"]:not([data-menu-popup] *),
+[data-menu-popup],
+#ds-add-menu {
+  padding: 5px !important;
+  border-radius: 16px !important;
+}
+/* 用量 */
+[class*="bRhRbq_panel"],
+[class*="bRhRbq_panel"] * {
+  font-size: 13px !important;
+}
+/* The arrow of 文件夹 and 模式 turns while its list is open, like 模型. */
+[class*="pXSMma_chevron"],
+[class*="cubgiG_chevron"] {
+  transition: rotate 0.18s ease !important;
+}
+button[aria-expanded="true"] [class*="pXSMma_chevron"],
+button[aria-expanded="true"] [class*="cubgiG_chevron"] {
+  rotate: 180deg;
+}
+/* Session rows: the grey fades in, a press gives a little. */
+[class*="YDXeBa_sessionRow"] {
+  transition: background-color 0.16s ease, scale 0.12s ease !important;
+}
+[class*="YDXeBa_sessionRow"]:active:not(:has(button:active)) {
+  scale: 0.985;
+}
+/* One-line fields in the task form match the text box under them. */
+[class*="t-XoWW_editorField"] [class*="Jva7sa_wrap"] {
+  height: 40px !important;
+  border-radius: 14px !important;
+  padding: 0 12px !important;
+  border-color: var(--dsw-alias-border-l2) !important;
+  background: var(--dsw-alias-bg-base) !important;
+}
+[class*="t-XoWW_editorField"] [class*="Jva7sa_input"] {
+  padding: 0 !important;
+}
+/* 插件 says what the page is; no line under it. */
+[class*="X_2TxG_pageIntro"] {
+  display: none !important;
+}
+
+/* The chat page is up without a sidebar card of its own (chat-mode.js). */
+body[data-ds-chat-bare] #ds-plate,
+body[data-ds-chat-bare] #ds-lens-frost,
+body[data-ds-chat-bare] [class*="sidebarCol"] {
+  visibility: hidden !important;
 }

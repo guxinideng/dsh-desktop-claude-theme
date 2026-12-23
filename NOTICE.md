@@ -40,27 +40,6 @@ Licensed under the Artistic License 2.0
 https://github.com/npm/cli
 ```
 
-## Fonts (`fonts/`)
-
-Both fonts are licensed under the SIL Open Font License 1.1, which
-explicitly permits bundling/embedding in software. Full license text:
-https://scripts.sil.org/OFL
-
-**Smiley Sans (得意黑)**
-```
-Copyright 2018-2024 Atelier Anchor (https://atelier-anchor.com)
-SIL Open Font License 1.1
-https://github.com/atelier-anchor/smiley-sans
-```
-
-**LXGW WenKai Lite (霞鹜文楷 Lite)**
-```
-Copyright (c) 2021-2025, LXGW WenKai contributors
-SIL Open Font License 1.1
-https://github.com/lxgw/LxgwWenKai-Lite
-Derived from Klee One, Copyright 2022 Fontworks Inc., also OFL-1.1.
-```
-
 ## Electron
 
 ```

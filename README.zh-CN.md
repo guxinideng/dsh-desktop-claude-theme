@@ -16,6 +16,7 @@
 
 ```bash
 npm install
+bash native/build.sh
 npm run build:personal
 ```
 
@@ -25,6 +26,7 @@ npm run build:personal
 
 ```bash
 npm install
+bash native/build.sh
 npm run build:public
 ```
 
@@ -48,13 +50,13 @@ npm install
 npm start
 ```
 
-需要 `dsh web` 已经在 `127.0.0.1:3080` 跑着。
+需要 `dsh web` 已经在 `127.0.0.1:3080` 跑着。dsh 0.3 会先显示一个连接页,把 `dsh web` 打印出来的带 token 的地址粘进去即可;自带 dsh 的版本会自动完成。
 
 ## 现状 / 注意事项
 
 - **macOS:仅 Apple Silicon。** Windows:仅 x64。没有 Intel Mac 或 ARM Windows 版本。
 - **未签名。** 三个安装包都没有做代码签名或公证(这个项目背后没有 Apple 开发者账号,也没有 Windows 代码签名证书),所以 macOS Gatekeeper 首次打开会提示"身份不明的开发者"——右键→打开一次就能绕过。Windows SmartScreen 大概率也会有类似的"未知发布者"提示。
-- **mac 公开版固定在 dsh `0.1.0-rc.6`;Windows 版永远装最新版。** 这个主题的实现方式是精确匹配 dsh 自己的 CSS 类名,而这些类名是构建时生成的哈希,dsh 每次发版都可能变。固定版本(mac)意味着测试过、稳定,但不会跟着 dsh 自动更新;始终最新版(Windows)意味着版本新,但如果 dsh 哪次更新了前端,主题可能会在毫无预警的情况下局部失效。如果想自己把 mac 版固定的版本号往上调,看 `scripts/vendor-dsh.sh`,调完记得重新检查一遍主题效果。
+- **mac 公开版固定在 dsh `0.3.0-rc.4`;Windows 版永远装最新版。** 这个主题的实现方式是精确匹配 dsh 自己的 CSS 类名,而这些类名是构建时生成的哈希,dsh 每次发版都可能变。固定版本(mac)意味着测试过、稳定,但不会跟着 dsh 自动更新;始终最新版(Windows)意味着版本新,但如果 dsh 哪次更新了前端,主题可能会在毫无预警的情况下局部失效。如果想自己把 mac 版固定的版本号往上调,看 `scripts/vendor-dsh.sh`,调完记得重新检查一遍主题效果。
 - **Windows 版还没有在真实 Windows 机器上跑过。** 这个项目是在 macOS 上交叉构建 Windows 版的,只做了静态验证(包内容、PE 资源、图标嵌入),没有做过真实启动测试。如果你发现问题,欢迎开 issue。
 - 这里的视觉选择(配色、字体、布局宽度)是一个人的个人品味,写死在代码里。想要不一样的效果,从 `theme.css` 和 `font-picker.js` 改起。
 
@@ -71,4 +73,4 @@ dsh 能在你的电脑上执行命令,所以**拿到网关 token 就等于拿到
 
 ## 许可证
 
-本仓库中的代码采用 MIT 许可证——见 `LICENSE`。公开版中还内置了 DeepSeek Harness(MIT)和两款开源字体(SIL OFL 1.1);完整版权信息见 `NOTICE.md`。
+本仓库中的代码采用 MIT 许可证——见 `LICENSE`。公开版中还内置了 DeepSeek Harness(MIT);完整版权信息见 `NOTICE.md`。

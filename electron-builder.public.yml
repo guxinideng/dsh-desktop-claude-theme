@@ -21,8 +21,30 @@ files:
   - batch-select.js
   - approval-hotkey.js
   - preload.js
-  - fonts/**/*
+  - chat-mode.js
+  - chat-page.js
+  - chat-theme.css
+  - mode-switch.js
+  - pet.js
+  - pet-states.js
+  - glass.js
+  - glass-switch.js
+  - native/build/glass_switch.node
+  - native/build/lens.metallib
+  - error-card.js
+  - side-chat.js
+  - side-chat-ui.js
+  - usage-cost.js
+  - info-panel.js
+  - agent-title.js
+  - stream-effect.js
+  - balance.js
+  - panel-main.js
+  - session-outputs.js
   - package.json
+# the glass shaders are read as a plain file next to the module
+asarUnpack:
+  - native/build/**
 extraResources:
   - from: dsh-vendor.zip
     to: dsh-vendor.zip
