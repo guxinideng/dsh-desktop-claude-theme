@@ -24,6 +24,8 @@ files:
   - mode-switch.js
   - pet.js
   - pet-states.js
+  - pet-crab.js
+  - pet-crab-art.js
   - glass.js
   - glass-switch.js
   - native/build/glass_switch.node

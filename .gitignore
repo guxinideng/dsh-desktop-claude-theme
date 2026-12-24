@@ -12,3 +12,6 @@ build/AppIcon.iconset/
 .superpowers/
 whisper-models/
 native/build/
+
+# (c) Anthropic, this machine only (scripts/make-crab-art.py)
+pet-crab-art.js

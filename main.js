@@ -47,7 +47,11 @@ const STREAM_EFFECT_JS = fs.readFileSync(path.join(__dirname, 'stream-effect.js'
 const SIDE_CHAT_JS = fs.readFileSync(path.join(__dirname, 'side-chat-ui.js'), 'utf8');
 const ERROR_CARD_JS = fs.readFileSync(path.join(__dirname, 'error-card.js'), 'utf8');
 const GLASS_JS = fs.readFileSync(path.join(__dirname, 'glass.js'), 'utf8');
-const PET_JS = ['pet-states.js', 'pet.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+// The crab's two files exist in a personal build only; without its artwork the
+// whale stays.
+const PET_JS = ['pet-crab-art.js', 'pet-crab.js', 'pet-states.js', 'pet.js']
+  .filter((f) => !f.startsWith('pet-crab') || fs.existsSync(path.join(__dirname, f)))
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 // Optional: the archived-sessions page. A build or checkout without the file
 // still starts; the page just isn't injected.
 let ARCHIVED_PAGE_JS = '';

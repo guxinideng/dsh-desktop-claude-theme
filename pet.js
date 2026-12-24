@@ -3,9 +3,12 @@
 // Click: it squishes and winks (keep poking and it sulks). Double click: it
 // performs. Rub the mouse to and fro over it: petting. Drag: lifted by the tail.
 // Press and hold: the cup game. While the agent works it acts that out. Right click: switch between blue and black.
+// With pet-crab.js and its artwork (personal build) a crab stands here instead;
+// where it goes and what the agent is doing are still worked out below.
 (() => {
   if (window.__dsPet) return;
   window.__dsPet = true;
+  const CRAB = window.__dsCrab;
   const BODY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAOx0lEQVR42u2dfawcVRmHn/24LSLgLRUSTCiRryIxISgoAREosQaICBRI0ARBrSSYCCb8oRGkiDFIMBpihQCxBfErJIiGEiBG1ICKmoYURZGilEQsoKWUFui9O7P+cc7xnh5ndnd2Z2Zndn9PMrm0vezMnjnvOe/7nvcDhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEHnS0BDU9t10NUSj09IQVG7St+3PuM/vNjVc2gEmiWYw6ffrM8m3a8gkAHUd82Yw9l0gApYAq4FTgOOBmR6qz33AFcBOqUSiKFWkZS/3340RPs99ThofAJ6xE3nQ6zypsqPR1hAk2kUR0OmhqmTRv93qHnlj/n7gbLvid4FDgQ8Ci4D5Pvfo2mdrAlu1+ksAilJFLgBOA/YGHgU2A78Ctg1goIYsAk6wk/5M4F0pvxenqD0+kf28bwG/8QRWyAbIpI6krfBnAjcDhyX824vAJjvxBrlPFzgCOA44MkHQeglj2uRvAeuBT3qGs3YACUAm9QZgL7vCn2pX/Bg4HDjd/vu8p4Z0PcEZFjfps6pQ/u7QAJ4EjvHenSa/yGSA7g/cBPw1xbCM7URN+7eOFY4sV5TRuE265u3P1Z6RLkRfT06o3mz2JlU4mTs5TNQirtherwPLdRAmspxwzwAnAbcEq2lU0cmedkXAG1b9kQAI0lyUoarz1IDqTdUvtzt9zH5P+f5F6qofqjpxhdWbrDbA3ciFLVICw5YDt9Zc1en2Mc53Ys4UdAIs9nBNrrY6sn/y2p2wy32nLcC+A4RXiCmZ/Ou8VXJ+Aid+kip0e6D+aTeYwjAGf/LPe6eik345e+aHnldIKtEUr/xzUzLxk9ShCNhgDX8GDKkQE+DtWTvFkz/cCdy1VkIwHZP/DG/yx1MsAL4gOGFY542VhGBCBeDhlBVw2q+5QAi0E0xg5OpBwA4vPkYTP1kI1msnYOKSdxrApYE7UFe6q1TqEJNz0uvcnpuod0yP1CExtNtzvXR/qUPTfuClyS91aKpW/taUH3hJHZryihVX25e3WxNZ6tA0rf4NTLL6tgmO7pQ6JHqu/mdL75c6VEYiSVVZ4b04kQ8zdie4xKpD8TQLQVUFwE34wzx1SOQrBB3gE3YniGQYV0//fwsLxWKl/5ejDjWscEgQKhDz8w5MHRzF/JTnHWolhJ6gDjHlG8AxcL69ImU6lVIu8ljgI/a/X8AEHKqHxJhOfluYmJ9B1J8s5Qo79vO0o6RnmHUxZdfXYOqnqgjXGA+/OhkzorK+8M6ElU7JQwj8KNt13u7bTjihH+Zqqjp072d5G/B3YNa+hGafUuGvAr8GfmFthjROtp99NLDUfn7oeYqlbv1vLOYxfQg2YKrR7fBKvqs8ekGrf8fq/ff00f2d7/pu4EvA8xnusxjT9OI4TPnEFZjuLEd5n92toVuwW8A7de9gM3AV8FPg7cD11kmR5X7unT2H6W2mdq8p6s/lfer7OLXnZ8H/2+/qVTtnBtOj6yf8f+hAVAO1pROMT57P7H/2E8C/Rvy8H6i0Y28B+FSPjK/Yq5J81JAD2Qh6BoT//zl2298ZTIKqG86vALtyso+ShCxKSMLPcr1pf16oGka9BeDKHgLgXsKTwWTOyx3of9Yy4NPAxoQXH1fIa3M/pibQUuBgTOfIx1N2hzzuGY+wk0QsdOCRAKScSdzXYwVzQnFbgV1SQk9FG7jWuga7Ba2ww07Ef1pDNek7rK3Q88beLrWkSvZns4JG+aKMRl/eRF4/LmeYX2e9R6uA71nPU69Ge2WN1S7MSe6MZ7S37Xf4LHAW8IDn3YoqZKyLFBfoy8GqkbQDfLvEPllJzfEOs3ZCEWpGllLpr1vB9B0BjYRnPgZTR3RcNVT9HWBWJ8zpAjALbO8hAG6i/XwMemRSt/dxqhnOBngKeGfKeIaerxtz0OUlAAULwCs9BMB/8R8eozHll2k50+4G0RiEwI3RNsxh4FWYc45wgvmCe+MYPFtuTB5G7Z1yE4B/APuMOV+gCmpG6PN/DNM8IxwXX2VcVbKwumc8Wx6g0QXAf3EXVOBQJU3NKHOCxZ6vvWt3gjQbacb+vK2kZ+x4ruuGAuvyEQC3wq6p0Kmir2Z82XqKxmEXRMDTPc5JnAqyn91Fi66y5xwXX6viCXCz5llj76uQa815g5rAV4D3WBdkme5SNy4HW8O4myAAsf25A7ispAC3rndfJAD5Beh1Kvj8sV3lnsX44e+0f54vaewiTDrpxT3ecWSf6WHgjoKF1AnlX6TojH4OEOqV91bYqGqNqZWTU2f+Y1XKNCdBy9tFi6q75D5zk3c/uT/7xOI8MIDu7Ab22Qp4grL2M5sv0e14fh+9u2Hdpn8rqPiA+66XVjUCtFnBmPa5DDvGARVP0vCTbC711KGohPt2gQMHWHR2Y0LL89bTu/bzXwMe9FQvCUCfSf3LAQzbhn1Zi4AjK36y6AvBJcBDJcXlNOzkHiQu594CXJQunuq3mByCVhUXqioawa9lmFiLgSNqoFt2PY/MZSykbhY9IfYOTq3TJulGqwY1c9wF3Pv4DqoMl4nFA06MblA/tOrGlUsJ3ALcUPAu4MbiXHvfuZSMuK5Vyd4EXsxRKF2luT9Z9apZRfWHiibEnJ/hAMl5L1bW6Ig9KSanSG/QzZhzARJSSN2p8CHASzkWIav04RcVP9yaxQR3DeKV8OOCltQkkd0PUfhxwULgJvNOTMDeOQnPc6y1u/L0ArmT+q9KABgquOzODC5D9zs31miwnV5+ACb0o8jIzFC4HsWEkKwBvu/9exGJ9B+XAAwnACdkeCkutv0Zaz80avZdr6D4Q7K4T7WISIdf1VKD2pij8yxCEGFONRs1sQUa3gS5v+RDMr9cZDxth191MRJvHUINur1mg+58723MYVHdu+E4I3oHcJAyv0ZTDS7KOCHc762sWdJF0ysH/++a1yr1M7+U+DKiAJyeMeHc2QJ18giFu97FJapCRaz+7rnPkACMfoizhN4J8pPiEQqFoK4Nwd3Yr9Xkzy80+qWMAlBXj1AYOVo3e8A954PT1F2mjNDoBz0XXta0wDp5hAhalh6CSamsQzMPZ/i+Yp+7VpmGzQqvhl3gkSHCnV3MzeqaxAiFz97CxAvdUZMYGhc894B97nZV0x/r2CppqTVqsx7W1NUj5KtCsyUlreel/pxbYrW+qfIGrfSqMneH8AjtV8XWPBm+e5VtAadubuuTfilG9IzcM4R7sONVkoaFyMe6ffc7Kuwa3W1/Xq1T32KN4RVDJm47IVhVQ1XIGcSHFhi2kFeT7VZCfwWRc/jw5iGEwPcglXU20AzaMjVyUIVWV0wVmg86zDc1+cfbOmlQIbim4J2g1UMoWiN+ZlUOyDpeZ3m08pdrFA6bReVCKnZhfNVF1qhcDnwR+DzwIUwnylG6clbpgCw88NLkH8Mp6bBZVEW9PL8hxTcxDfz8+27DZGN9dAR1wT8g21VAJ8gsTTleLWEREQVlURWxfbe8PgF+UFhSVOe6Ee7r7nPNmDpXOtXzG/L41DuLaj6HyZhko1xkJ/x8ig2Sx33DhPqyPENOkLdg/P1SfWqeRTWXMBlbI4aT7EP/ygrhfRuY84nGEIvAqpKEwKk+OzGpqor0nJAsqrlAHRolitFNiB8NIJT+fVtDeorcTvD1EtQh913uluozeVlU7uVuwHR+ZMgVLkziiQa0RTZimnEvy+gpapSoDrlnvVD9vah0FtXciC94O3ATC42c2xm9HP6BXZaaRkl1ewbxFCX1/CpCCNz4rLCTf5H0/+pmUc3lUDtns/XoZN0N3LPckME2STKasxrJRatDbmyuT7ivjOEK1t+fyyGntYupSrE8w4rsdovDvZU4znhaPYynqAx1yH3WLcCJCYGFEoQJakLh6/BvYOJw/InW6HEtsr/7uxyM8yweqiR1aC7nwzJfoJ6y6uJ57HnSrYOxCgjB+pwqrfmr6LoMqtA+wPMjVlxL81D1W2lDdSjvsIkk9WorpsxiW16iarhH8+zJFad4bJbYa9b7ucyuiH/ImMif1UPVS+XwF4LLgOdyepY028UXrseB41UMazJ7cvkr+S5MKEZ47UpRF/IwQLcDdyWoHO2ULCw3Bgdi/PdFplX6ttMcCxG3UocmSB1K89gkTdio4OrOW4FrE1SNlpeH0MZ0hwHY13umuOBI0dhzmerEeMLUobAMSNJVdHVnXxh8lWyvHmPxmRIT653hfWVd7IHGFAhBZIXgEjuBGjXPYPKb7oHpN/YCppr2M8DT9u9ngVNZKFPYTekEGXqyGKE8iitJ817giZx7jomcbALfyKxrEdpuxrqpWVpOheXTB73cDrimTupPY4p6DsSYUIPVwCnAW4NCWtR4R/CvNFWwYXeH3wOP2d89GVOC8mhMDabZEZ7jTeA6FnKvk55HAlCBanNYvXklcDmmR1Y0oQabW/lnMCmat9qJSkJnzr2B46yX6bQB54Ybz1eB73rql6C6CTXN4M/rS2hRNK7KDXFQsbkReIpaOQu+vD412g38RBTfUzRfc/sgDOX4wgDRrX5ec3vIS37/CTOSfaMwrsnETwvm08msbIC+Y+Daeh6B8aufBbzb+72Ol5hfJaLArfss8DlMtWa38nf0msUwgnEOJhZnZ5+AsHHW5Q8jNPcfMqFHiD10Wp9lmFPXjQntRjsFngTHnhrW8e7pG+y3ACcFMfoyRkUhXqM2Jg5nawEHSf41SEzRy+yZuabWRLIBCjeWnS69P+Yw7UTMIdLxdgWezfm+2zGV5f7s/d0WTBf2hzB5B+0g0E1IAEqJL/JxTTiyHiSRcrj0iJ34f8TE+uzusUNFei0SgHEJQsNTfcqoiOe/M2d3CAlAZcYxzyhTP3JTqo0QQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIYQQQgghhBBCCCGEEEIIIUrjvzLGm8PknaVSAAAAAElFTkSuQmCC';
   const TAIL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAEuklEQVR42u3dv4scZRgH8O/mzgiiSa4xaKGEFNoZUAKCrYpBRBAUyyAq+AcIQgJilyBYBQULC8W0QTCKNoKdjWJhoxDFRhLIL4wmudsbi32HG4fby93u7GbYfD7wspfNMDO3vM/7Pu+P2UsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmI2Bj4AtLDV+Hvo4uJMbR40ld4xd5fWtJF8kOdp6Hxa68g+SPJqkKuVKkgfL+4NFjHRo1okqyavl9VqSPUkeL/9WZ1j41OfeJBeSrCe5WV6PldZ/2cdEFnjWZ1eSz0prv1ZKleS7cowAYKGnPJ9vVP56DDAsr8+WY3b7uFjE9Gd3kh9KhW8GwHp573KSJ8vxdxkPkAWb819J8nej0letIKhKEBwZs1h2uwJ3WWpGFwGwL8nFMQHQTIWqJB8leeQ2zyYuWayj6wC4tEUANNOhKsm/SV5vDaDnuVaRJIeSvJHkZUHAPAKgLquNYz5pnGt5xvfZPP+p1ljlnZ6kZdwBAVAfU1fAL5McnGFK1KzUB8v16vu4Ue7j9yT3LOKKNf0MgKo1ZXolyfFGTzDY4T20S3uAu5Lk/TIQb/ZC643rr0iFmCYALk8QAO11gxPbTIfqlGY7KcuRJL+NuV59r5fK7yAAmCgA9ma0BWKSAKhniVbLzy/dIh9vp0l7SuXdV1rxlSSHk7yS5PMxY492AJwvv4MAYKIce5Dk7CYt7E7KeiMITm4SBINWSvN2yefPlxa8WcbNPo3rfb4t5zcIZuJB5pkpA6A9OH4zGyvHzYr5VCul2Sq1WtvmjNQH9isxbQB81UEAVI3tFFeT3N+4zt4kH5aZmyqj3aZrjcHsemtgu5PxxwsCgEnVleZ4K42ZptQV83SSA0lebLX6ww6uMSz3e7GkVKZAmSoAXmukFVUHZX2Tyr464SB7qyA7pvVn2pmgQZL9Sc7dYtA5SStdv3Z1zuZ5f25sxdD6M/U44JmOxgGb9QRdlrqXOqr1p+tU6OOOU6GuSz1QvprkAXP/dL0ecHgGKUuXpe6dvrEBjlmMB+5O8mvHY4EuW/+6Z3pOADCrNOhkT9Og+n5OqfzMqgfYldG8+rme9QJ16vP1hLtOYaIZoRs9CIJ6dflakofjy92YUyr03phtyPPO++trH5f6MM9UaHeSd5P81eEWhml3mJrzZ+72Z7SvZ549wTCjDXPbecYAZp4OJfNZJFtr9TQntPz0YWC8nOS+JD/NqCdob4X+JRvPFCyZ8aEvs0OHMtqGMJxin089sF0t5Wbj/04neTqjB2nM9tC7XaPJxt7+4RTz+e1yIf//6sWZ5vzyKSZRTbn1eFgq9eUk32e0nfmPcs6zSf4sdbP5LDCkT39C6UBGC1I7fXyx7i0+TfLQNr/zE9K32aBjpeJfbzy4fqtSf4Pbmdb5mkWuT+9b/8emXAx7IhvfFNGbuV3YTu5fJfkno0Wp1R202FUJnutJfizvrfpIIf35a+Cwkz1CmWIWCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKBj/wH6XuH4I34QuQAAAABJRU5ErkJggg==';
   const COLOR_KEY = 'ds-pet-color';
@@ -96,7 +99,7 @@
   // whose body is about 33 x 24. The canvas never takes a click.
   const STAGE = { left: 100, right: 60, up: 92, down: 12 };
   const PX = 44 / 640;
-  const FOOT = { x: 300 * PX, y: 468 * PX }; // inside the 44px box
+  const FOOT = CRAB?.FOOT || { x: 300 * PX, y: 468 * PX }; // inside the 44px box
   const BLUE = 'rgb(108,139,214)', WATER = 'rgb(140,177,238)', CLAY = 'rgb(204,120,92)', RED = 'rgb(232,104,100)';
   const SUN = 'rgb(236,186,88)', LEAF = 'rgb(118,164,114)', WOOD = 'rgb(196,150,118)';
   const art = {};
@@ -533,8 +536,10 @@
       const was = before; before = tool = null;
       if (was.session === session) setTimeout(() => ended(was, session), 350); // the error card comes a moment later
     }
+    const doing = () => state === 'ask' ? 'ask' : state === 'run' ? working() : now < dizzyUntil ? 'crash' : flag ? 'done' : '';
+    if (crab) { crab.show(doing(), { quietSince, lastKey }); return; }
     if (!statesReady || calm.matches || press || (run && run.name !== 'state')) return;
-    const want = state === 'ask' ? 'ask' : state === 'run' ? working() : now < dizzyUntil ? 'crash' : flag ? 'done' : '';
+    const want = doing();
     if (run) {
       if (run.kind === want || run.phase === 'out' || (run.phase === 'in' && run.kind !== 'done')) return;
       if (want !== 'ask' && state === 'run' && run.t < 1.6 && run.kind !== 'done') return;
@@ -579,6 +584,12 @@
   // rubbing to and fro over it, is petting.
   let press = null, clicks = 0, clickTimer = 0;
   const idle = () => pet.dataset.state === 'idle';
+  const crab = CRAB?.attach(pet, {
+    fits: (name) => fits(CRAB.room(name), roomMap()),
+    touched: () => { const was = flag; flag = planted = false; return was; },
+  });
+  if (crab) window.__dsPet = crab;
+  if (!crab) {
   pet.addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the composer
   pet.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || run?.name === 'cups') return;
@@ -626,6 +637,7 @@
     localStorage.setItem(COLOR_KEY, pet.dataset.color);
     if (run) { readColors(); if (run.name === 'state') run.theme = colours(); }
   });
+  }
 
   // ---- On its own ----
   // Once in a while, never while you type or a reply is coming in, and not
@@ -661,12 +673,12 @@
   };
   document.addEventListener('mousemove', (e) => {
     wake(); mouse.x = e.clientX; mouse.y = e.clientY;
-    if (!aiming && !run && !pet.hidden) aiming = requestAnimationFrame(() => { aiming = 0; aim(); });
+    if (!crab && !aiming && !run && !pet.hidden) aiming = requestAnimationFrame(() => { aiming = 0; aim(); });
   }, { passive: true, capture: true });
   document.addEventListener('keydown', () => { wake(); lastKey = Date.now(); if (run && ACTS[run.name]) leave(); }, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && run) { press = null; finish(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); });
   setInterval(() => {
-    if (pet.hidden || document.hidden || covered || !idle() || pet.dataset.act || run || press) return;
+    if (crab || pet.hidden || document.hidden || covered || !idle() || pet.dataset.act || run || press) return;
     const now = Date.now();
     if (now - quietSince > SLEEP_AFTER_MS) act('sleep');
     else if (now >= nextAt && now - lastKey > TYPING_MS) play();
@@ -678,24 +690,26 @@
     return el;
   }
   let covered = false;
+  const rest = () => { crab?.stop(); if (run) { press = null; finish(); } };
   const place = () => {
     if (document.hidden) return;
     // the chat page lies over this one: hold still until it is gone
     covered = !!document.querySelector('#ds-mode-switch [data-mode="chat"][aria-pressed="true"]');
     pet.toggleAttribute('data-covered', covered);
-    if (covered) { if (run) { press = null; finish(); } return; }
+    if (covered) { rest(); return; }
     // while it waits for your yes the card with the question takes the composer's place
     const card = [...document.querySelectorAll('.ds-composer-card')].find(shown) || askCard();
     // behind a dialog the pet would float over it
-    if (!card || document.querySelector('[role="dialog"][aria-modal="true"]')) { pet.hidden = true; if (run) { press = null; finish(); } return; }
+    if (!card || document.querySelector('[role="dialog"][aria-modal="true"]')) { pet.hidden = true; rest(); return; }
     const r = card.getBoundingClientRect();
-    const x = Math.round(r.right - 66);
-    const y = Math.round(r.top - 39);
+    // the crab stands on the edge itself, where the middle of the whale was
+    const x = Math.round(r.right - (crab ? 63 : 66));
+    const y = Math.round(r.top) - (crab ? CRAB.FOOT.y : 39);
     // a narrow window: the row under a reply reaches this corner, make way
     if ([...document.querySelectorAll('[class*="xzv4MW_actions"] > *')].some((e) => {
       const q = e.getBoundingClientRect();
       return q.width && q.right > x - 4 && q.left < x + 48 && q.bottom > y && q.top < r.top;
-    })) { pet.hidden = true; if (run) { press = null; finish(); } return; }
+    })) { pet.hidden = true; rest(); return; }
     pet.hidden = false;
     pet.style.left = `${x}px`;
     pet.style.top = `${y}px`;
@@ -706,7 +720,7 @@
   };
   setInterval(place, 250);
   setInterval(() => {
-    if (document.hidden || covered || run) return;
+    if (crab || document.hidden || covered || run) return;
     pet.dataset.blink = '1';
     setTimeout(() => delete pet.dataset.blink, 180);
   }, 4200);
