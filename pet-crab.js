@@ -8,8 +8,11 @@
   const CELL = 1.5, W = 36, H = 24; // px per pixel of the drawing; its body standing
   const REACH = 42, TALL = 38;      // cells to each side of its middle, and up
   const FOR = { think: 'Thinking', code: 'Laptop', files: 'Book', ask: 'HoldUp', done: 'ConfettiHappy', crash: 'Facepalm' };
-  const TRICKS = ['Snowboarding', 'Coffee', 'Fishing', 'Skateboard', 'Waving', 'Headphones', 'Bubble', 'Juggling', 'Kite', 'Heart'];
-  const REST_MS = 3500, SLEEP_AFTER_MS = 3 * 60 * 1000, TYPING_MS = 12 * 1000;
+  const TRICKS = ['Snowboarding', 'Coffee', 'Fishing', 'Skateboard', 'Waving', 'Headphones', 'Bubble', 'Juggling', 'Kite', 'Heart',
+    'BreakDancing', 'Hula', 'Soccer', 'Astronaut', 'Bike', 'Scooter', 'HulaHoop', 'Rainbow', 'Flipping', 'Shades', 'Snowman', 'Gift',
+    'IceSkating', 'Rose', 'Meditating'].filter((n) => ART[n]);
+  const URGENT = ['ask', 'done', 'crash']; // these you should see at once, and nothing plays over them
+  const REST_MS = 3500, SLEEP_AFTER_MS = 3 * 60 * 1000;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const style = document.createElement('style');
@@ -40,7 +43,7 @@
     const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
     pet.appendChild(canvas);
     let now = null;   // { name, at, until }: until = 'loop' repeats, 'end' plays through once
-    let want = null, wantName = '', timer = 0, checked = 0, recent = [], held = null, trickAt = 0, activity = { quietSince: 0, lastKey: 0 };
+    let want = null, wantName = '', timer = 0, checked = 0, recent = [], held = null, trickAt = 0, queued = '';
     const planTrick = () => { trickAt = Date.now() + 45000 + Math.random() * 40000; };
     planTrick();
 
@@ -81,6 +84,7 @@
       later(1000 / a.fps / (now.until === 'leave' ? 2 : 1));
     }
     function ended() {
+      if (queued) { const name = queued; queued = ''; return begin(name, 'end'); }
       if (now.until === 'loop') return begin(now.name, 'loop');
       if (wantName) return begin(wantName, 'loop');
       begin('LookingAround', 'end');
@@ -90,24 +94,28 @@
     // what it holds.
     function turn(urgent) {
       const a = now && ART[now.name];
+      queued = '';
       if (!urgent && !calm.matches && now.until === 'loop' && a.loop && now.at >= a.loop[0]) { now.until = 'leave'; now.at = Math.max(now.at, a.loop[1]); return; }
       if (wantName) begin(wantName, 'loop'); else { now = { until: 'end' }; ended(); }
     }
     function trick(asked) {
       planTrick();
       if (calm.matches) return;
-      const free = TRICKS.filter((n) => !recent.includes(n) && fits(n));
+      const room = TRICKS.filter((n) => fits(n) && n !== recent.at(-1)), fresh = room.filter((n) => !recent.includes(n));
+      const free = fresh.length ? fresh : room; // little space can leave only a few to choose from
       const name = free[Math.floor(Math.random() * free.length)] || (asked ? 'Jumping' : '');
       if (!name) return;
-      recent = [...recent, name].slice(-5);
-      begin(name, 'end');
+      recent = [...recent, name].slice(-15);
+      const { loop } = ART[now.name];
+      if (asked || !wantName) return begin(name, 'end');
+      queued = name; // busy: it puts its things away first, and goes back to them after
+      if (loop) { now.until = 'leave'; now.at = Math.max(now.at, loop[1]); }
     }
     const playing = () => now && TRICKS.includes(now.name);
 
     // Called four times a second with what the agent is doing ('' = nothing).
     function show(next, seen) {
       if (held) return;
-      activity = seen;
       const quiet = Date.now();
       const asleep = !next && quiet - Math.max(seen.quietSince, seen.lastKey) > SLEEP_AFTER_MS;
       const key = next || (asleep ? 'sleep' : '');
@@ -116,13 +124,10 @@
           checked = quiet;
           const name = asleep ? 'VSCodeSleep' : FOR[next] || '';
           if (playing() && !fits(now.name)) { turn(true); return; }
-          if (wantName && !fits(wantName)) { wantName = ''; turn(true); return; }
-          if (name && !wantName && quiet - now.since > 3000 && fits(name)) { wantName = name; turn(true); return; }
+          if (wantName && !fits(wantName)) { wantName = ''; if (!playing()) turn(true); return; }
+          if (name && !wantName && !playing() && quiet - now.since > 3000 && fits(name)) { wantName = name; turn(true); return; }
         }
-        if (next || asleep) return;
-        const typing = quiet - seen.lastKey < TYPING_MS;
-        if (playing()) { if (typing && seen.lastKey > now.since) turn(true); return; }
-        if (now.name === 'LookingAround' && !typing && quiet >= trickAt) trick(false);
+        if (quiet >= trickAt && !asleep && !queued && !playing() && !URGENT.includes(next)) trick(false);
         return;
       }
       let name = asleep ? 'VSCodeSleep' : FOR[next] || '';
@@ -130,11 +135,13 @@
       const first = !now;
       want = key; wantName = name; checked = quiet;
       if (first) { if (name) begin(name, 'loop'); else { now = { until: 'end' }; ended(); } }
-      else turn(!!next && (next === 'ask' || next === 'done' || next === 'crash'));
+      else if (URGENT.includes(next)) turn(true);
+      else if (!asleep && (playing() || queued)) return; // let it finish, what is wanted now comes next
+      else turn(false);
     }
     function stop() { // hidden or covered: nothing moves, nothing runs
       if (held) drop(true);
-      clearTimeout(timer); timer = 0; now = null; want = null;
+      clearTimeout(timer); timer = 0; now = null; want = null; queued = '';
     }
 
     // ---- The mouse ----
@@ -187,7 +194,7 @@
       press = null;
       if (held || e.type === 'pointercancel' || !now) return;
       if (touched()) return;
-      if (want && want !== 'sleep') { if (want !== 'ask' && now.name !== 'Jumping') begin('Jumping', 'end'); return; } // busy: just a hop
+      if (want === 'ask') return;
       trick(true);
     }
     window.addEventListener('pointerup', release, true);
