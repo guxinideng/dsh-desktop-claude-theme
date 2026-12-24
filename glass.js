@@ -340,7 +340,7 @@
   document.body.appendChild(plate);
 
   const KEY = 'ds-plate-capsule';
-  let pill = chat ? { x: 15, y: 11, w: 42, h: 114 } : { x: 22, y: 50, w: 44, h: 284 };
+  let pill = chat ? { x: 22, y: 14, w: 44, h: 140 } : { x: 22, y: 50, w: 44, h: 284 };
   try { pill = JSON.parse(localStorage.getItem(KEY)) || pill; } catch { /* first run */ }
   let card = null;
   let p = 0;

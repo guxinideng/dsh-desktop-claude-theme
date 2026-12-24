@@ -198,6 +198,18 @@
   }
   setInterval(markFolded, 300);
 
+  // Called when macOS changes: the same switch the site makes itself, unless its
+  // own setting is always light or always dark.
+  window.__dsSystemTheme = function (dark) {
+    var own = '';
+    try { own = JSON.parse(localStorage.getItem('__appKit_@deepseek/chat_themePreference')).value; } catch (e) { /* never set */ }
+    if (own === 'light' || own === 'dark') return;
+    document.body.classList.toggle('dark', dark);
+    document.body.classList.toggle('light', !dark);
+    if (dark) document.body.setAttribute('data-ds-dark-theme', 'dark');
+    else document.body.removeAttribute('data-ds-dark-theme');
+  };
+
   function markRail() {
     var buttons = document.querySelectorAll('.ds-button--icon');
     for (var i = 0; i < buttons.length; i++) {
@@ -352,25 +364,24 @@
     for (var j = 0; j < svgTitles.length; j++) svgTitles[j].remove();
   }
 
-  // The same three icons as the Agent sidebar (dsh's own symbols, copied).
+  // The same three icons as the Agent sidebar (icons.js).
   var AGENT_ICONS = {
-    panel: [1, 'M13.5 1.5H2.5C1.94772 1.5 1.5 1.94772 1.5 2.5V13.5C1.5 14.0523 1.94772 14.5 2.5 14.5H13.5C14.0523 14.5 14.5 14.0523 14.5 13.5V2.5C14.5 1.94772 14.0523 1.5 13.5 1.5Z', 'M5.5 1.5V14.5'],
-    // the pencil icons.js puts on the Agent's 新会话, on its 24px grid
-    chat: [1.5, 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'],
-    search: [1, 'M6.58727 11.8586C9.55061 11.8586 11.9529 9.45637 11.9529 6.49304C11.9529 3.5297 9.55061 1.12744 6.58727 1.12744C3.62394 1.12744 1.22168 3.5297 1.22168 6.49304C1.22168 9.45637 3.62394 11.8586 6.58727 11.8586Z', 'M10.2991 10.3933L14.7783 14.8725'],
+    // all on icons.js's 24px grid, so they come out the size they have there
+    panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M9 3v18'],
+    chat: ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'],
+    search: ['M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0z', 'm21 21-4.3-4.3'],
   };
   function drawIcon(host, name) {
     var svg = host && host.querySelector('svg');
     if (!svg || svg.getAttribute('data-ds-own') === name) return;
     var icon = AGENT_ICONS[name];
     svg.setAttribute('data-ds-own', name);
-    var grid = name === 'chat' ? 24 : 16;
-    svg.setAttribute('viewBox', '0 0 ' + grid + ' ' + grid);
+    svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('fill', 'none');
-    svg.innerHTML = icon.slice(1).map(function (d) {
-      return '<path' + (grid === 16 ? ' vector-effect="non-scaling-stroke"' : '') + ' stroke="currentColor" stroke-width="' + icon[0] + '" d="' + d + '"></path>';
+    svg.innerHTML = icon.map(function (d) {
+      return '<path stroke="currentColor" stroke-width="1.5" d="' + d + '"></path>';
     }).join('');
   }
   function matchAgent() {

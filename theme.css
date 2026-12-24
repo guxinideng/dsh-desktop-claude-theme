@@ -1070,6 +1070,18 @@ button[aria-label="账号菜单"]:has(.ds-avatar)::after {
   height: 16px !important;
 }
 
+/* Folded: the whale stays on the toggle, hovered or not, as on the chat page. */
+[class*="hHd-Xa_railMark"] {
+  display: flex !important;
+}
+[class*="hHd-Xa_railMark"] ~ [class*="hHd-Xa_panelIcon"] {
+  display: none !important;
+}
+[class*="hHd-Xa_railMark"] svg {
+  width: 26.5px !important;
+  height: 19.5px !important;
+}
+
 /* 回到底部: centred over the input box, clear of the pet. */
 [class*="toBottomSlot"] {
   justify-content: center !important;

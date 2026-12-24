@@ -5,7 +5,7 @@
 // dshDesktop bridge, and none of the theme scripts. It only covers the area
 // below the title strip, where the dsh page keeps the 聊天 / Agent switch.
 const { installGlassSwitch } = require('./glass-switch');
-const { app, BrowserWindow, WebContentsView, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, nativeTheme, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -17,6 +17,9 @@ const views = new WeakMap();
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const CHAT_JS = read('chat-page.js');
 const GLASS_JS = read('glass.js');
+// The crab's files exist in a personal build only.
+const PET_FILES = ['pet-crab-art.js', 'pet-crab.js', 'chat-pet.js'];
+const PET_JS = PET_FILES.every((f) => fs.existsSync(path.join(__dirname, f))) ? PET_FILES.map(read).join('\n') : '';
 // The palette is the leading part of theme.css: the light and dark variable
 // blocks, up to the first rule that is about dsh's own elements.
 const themeCss = read('theme.css');
@@ -107,6 +110,16 @@ function createView(win, background) {
   });
   view.setBackgroundColor(background());
   const contents = view.webContents;
+  // A page that is not being drawn is not told that macOS went dark or light,
+  // and would still be in the old colours when it is shown again.
+  const followSystem = () => {
+    if (contents.isDestroyed()) return;
+    view.setBackgroundColor(background());
+    if (!win.isDestroyed()) win.setBackgroundColor(background());
+    if (isDeepSeek(contents.getURL())) contents.executeJavaScript(`window.__dsSystemTheme && window.__dsSystemTheme(${nativeTheme.shouldUseDarkColors})`).catch(() => {});
+  };
+  nativeTheme.on('updated', followSystem);
+  contents.once('destroyed', () => nativeTheme.off('updated', followSystem));
   // The login lives in this partition on disk; write it out before quitting.
   app.once('before-quit', () => contents.session.flushStorageData());
   // Both pages share one zoom, or the two sidebars come out in different sizes.
@@ -133,6 +146,7 @@ function createView(win, background) {
     contents.insertCSS(CHAT_CSS);
     contents.executeJavaScript(`window.__dsOwnProfile = ${JSON.stringify(ownProfile())};\n${CHAT_JS}`);
     contents.executeJavaScript(GLASS_JS);
+    if (PET_JS) contents.executeJavaScript(PET_JS).catch(() => {});
     if (!view.dsShown) setParked(view, true);
     applyFont(win, view);
   });

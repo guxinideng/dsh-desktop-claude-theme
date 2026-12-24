@@ -145,7 +145,13 @@ body[data-ds-dark-theme] .the-header .ds-input input {
 }
 
 /* Collapsed toolbar: a vertical column, like the Agent sidebar's rail. */
+/* Its buttons lie where the Agent's do, so the capsule drawn round them (4px,
+   glass.js) stays put when you switch: 22, 50 in the window, 44 wide. This page
+   starts 36px down. */
 [data-ds-rail] {
+  left: 24px !important;
+  top: 15px !important;
+  margin: 0 !important;
   flex-direction: column !important;
   align-items: center !important;
   height: auto !important;
@@ -159,7 +165,15 @@ body[data-ds-dark-theme] .the-header .ds-input input {
   width: 40px !important;
   margin: 0 !important;
   padding: 3px 0 !important;
+  /* the Agent rail's buttons are 48px apart */
+  gap: 12px !important;
   border-radius: 20px !important;
+}
+[data-ds-pill] > [role="button"] {
+  box-sizing: border-box !important;
+  width: 36px !important;
+  min-width: 0 !important;
+  height: 36px !important;
 }
 
 /* The site's own painted scrollbars. */
@@ -342,9 +356,12 @@ div:has(> .the-header [tabindex="0"]) {
 }
 /* the hairline starts beside the pill rather than running under it */
 body:has([data-ds-rail]) div:has(> .the-header [tabindex="0"]) {
-  margin-left: 76px !important;
+  margin-left: 80px !important;
   /* and ends at the window's edge, with the share button in view */
-  width: calc(100% - 76px) !important;
+  width: calc(100% - 80px) !important;
+}
+[data-ds-rail] > div:not([data-ds-pill]) svg path {
+  fill: var(--dsw-alias-label-primary) !important;
 }
 [data-ds-pill] > div:not([role]) {
   display: none !important;
@@ -395,7 +412,7 @@ div:has(> .the-header [tabindex="0"]) {
   color: rgb(110, 103, 92) !important;
 }
 [data-ds-pill] .ds-button--icon {
-  color: var(--dsw-alias-label-secondary) !important;
+  color: var(--dsw-alias-label-primary) !important;
 }
 body[data-ds-dark-theme] [data-ds-side]:not([data-ds-collapsed]) .ds-button--icon {
   color: var(--dsw-alias-label-secondary) !important;
@@ -443,7 +460,7 @@ body[data-ds-jump] .ds-floating-position-wrapper:has(.ds-dropdown-menu) {
 /* Folded: the conversation stays to the right of the pill. */
 body[data-ds-folded] .ds-virtual-list {
   box-sizing: border-box !important;
-  padding-left: 56px !important;
+  padding-left: 60px !important;
 }
 
 /* Same proportions as the Agent sidebar: width (chat-mode.js passes it over),

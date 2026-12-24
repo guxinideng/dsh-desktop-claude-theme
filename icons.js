@@ -107,7 +107,7 @@
     var w = parseFloat(svg.getAttribute('width')) || 0;
 
     // Never touch brand, the context-usage ring, or inline svgs in text.
-    if (svg.closest('[class*="hHd-Xa_brandMark"],[class*="brandName"],[class*="JObwrW_trigger"]')) return null;
+    if (svg.closest('[class*="hHd-Xa_brandMark"],[class*="hHd-Xa_railMark"],[class*="brandName"],[class*="JObwrW_trigger"]')) return null;
 
     var btn = svg.closest('button,[role="button"]');
 

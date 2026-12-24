@@ -26,6 +26,7 @@ files:
   - pet-states.js
   - pet-crab.js
   - pet-crab-art.js
+  - chat-pet.js
   - glass.js
   - glass-switch.js
   - native/build/glass_switch.node
