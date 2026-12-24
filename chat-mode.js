@@ -192,6 +192,7 @@ function createView(win, background) {
     if (win.isDestroyed()) return clearInterval(zoomWatch);
     syncZoom();
     checkCard(win, view);
+    oneTheme();
     if (view.dsShown && view.getBounds().y !== Math.round(STRIP * win.webContents.getZoomFactor())) place();
   }, 500);
   win.contentView.addChildView(view);
@@ -203,6 +204,23 @@ function createView(win, background) {
   });
   contents.loadURL(CHAT_URL);
   return view;
+}
+
+// One light/dark setting for the whole window, the Agent page's: a fixed choice
+// there holds for the chat page as well, 跟随系统 follows macOS on both.
+let themeStamp = -1;
+function oneTheme() {
+  const file = path.join(dataDir, 'profiles', 'web', 'cordis.patch.yml'); // where dsh keeps it
+  let stamp = 0;
+  let source = 'system';
+  try {
+    stamp = fs.statSync(file).mtimeMs;
+    if (stamp === themeStamp) return;
+    const entry = fs.readFileSync(file, 'utf8').split(/^- /m).find((e) => /^id: ui-theme\s/.test(e)) || '';
+    source = (entry.match(/^\s+preference: ["']?(light|dark|system)\b/m) || [])[1] || 'system';
+  } catch { /* nothing chosen yet */ }
+  themeStamp = stamp;
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
 }
 
 // The strip above the chat view still belongs to the Agent page, and shows the
@@ -268,6 +286,7 @@ function hideView(win, view) {
 
 function registerChatMode({ isDshSender, background, dshHome }) {
   dataDir = dshHome;
+  oneTheme();
   // Preload: as soon as the dsh page has loaded, build the chat view hidden,
   // so the first switch to 聊天 only shows an already-styled page.
   app.on('browser-window-created', (_event, win) => {
